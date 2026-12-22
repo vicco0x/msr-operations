@@ -91,6 +91,8 @@ test('scheda completa per l’assegnatario con dati personali e file squadra', a
   const { get } = await fixture(t);
   const { body, code } = await get(eventUrl);
   assert.equal(code, 200);
+  assert.ok(body.includes('color-scheme:dark'));
+  assert.ok(body.includes(encodeURIComponent('fill="#ffffff"')));
   for (const value of ['Evento fittizio', 'Cliente fittizio', 'Responsabile fittizio', 'Verde', '19:00 UTC',
     'Verifica cablaggio', 'Bilico', 'Hotel fittizio', 'Cablaggio palco', 'Pianta squadra.pdf', '&lt;script&gt;']) {
     assert.ok(body.includes(value), value);
