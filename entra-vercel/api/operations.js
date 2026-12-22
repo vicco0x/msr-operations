@@ -16,6 +16,7 @@ const transaction = '__Host-msr_login';
 const session = '__Host-msr_session';
 const linkSession = '__Host-msr_event';
 const linkAudience = 'msr-event-session-v2';
+const entraOnlyEvent = "recJ9dC6dex16NLMp";
 const shortPath = /^\/e\/([a-f0-9]{32})$/;
 const recordId = /^rec[a-zA-Z0-9]{14}$/;
 
@@ -133,6 +134,7 @@ export default async function handler(req, res) {
           !['technician', 'manager'].includes(match.role) || !Number.isSafeInteger(match.end) || age < 1) {
         return page(res, 404, 'Link scaduto o non disponibile');
       }
+      if (match.event === entraOnlyEvent) return redirect(res, "/operations/event/" + match.event);
       const current = await airtable('Staff/' + match.staff);
       const project = await fetchEvent(airtable, match.event, true);
       if (current?.fields?.Active !== true || !hasEventAccess(project, match.staff, match.role)) {
@@ -145,7 +147,7 @@ export default async function handler(req, res) {
       return redirect(res, '/operations/event/' + match.event);
     } catch { return page(res, 503, 'Scheda temporaneamente non disponibile'); }
   }
-  if (requested && eventCookie) {
+  if (requested && eventCookie && requested[1] !== entraOnlyEvent) {
     if (linkKey.length !== 32 || !process.env.AIRTABLE_READ_TOKEN) return page(res, 503, 'Scheda temporaneamente non disponibile');
     let claims;
     try {
