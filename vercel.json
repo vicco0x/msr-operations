@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/operations/event/:eventId",
+      "destination": "/api/event?eventId=:eventId"
+    }
+  ]
+}
