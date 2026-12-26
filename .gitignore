@@ -8,3 +8,7 @@ node_modules/
 .DS_Store
 coverage/
 dist/
+*.pem
+*.key
+*.pfx
+*.p12

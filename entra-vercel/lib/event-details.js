@@ -53,8 +53,18 @@ export async function fetchEvent(airtable, id, onlyFiles = false) {
   return (await byIds(airtable, tables.projects, fields, [id]))[0] ?? null;
 }
 
-export function assignedTo(project, staffId) {
-  return valid(staffId) && includes(project?.fields?.['Assigned Staff'], staffId);
+export function eventRole(project, staffId) {
+  if (!valid(staffId)) return null;
+  if (includes(project?.fields?.['Assigned Staff'], staffId)) return 'technician';
+  if (includes(project?.fields?.['Project Manager'], staffId)) return 'manager';
+  return null;
+}
+
+export async function fetchProjects(airtable, person) {
+  const ids = [...links(person.fields['Progetti assegnati']), ...links(person.fields['Progetti gestiti'])];
+  const fields = ['Project Name', 'Assigned Staff', 'Project Manager', 'Start Date', 'End Date', 'Venue Name', 'Città'];
+  const projects = await byIds(airtable, tables.projects, fields, ids);
+  return projects.filter(project => eventRole(project, person.id));
 }
 
 async function personalShifts(airtable, projectIds, staffId) {
@@ -89,13 +99,8 @@ async function personalShifts(airtable, projectIds, staffId) {
     .sort((a, b) => Date.parse(a.inizio) - Date.parse(b.inizio));
 }
 
-export function hasEventAccess(project, staffId, role) {
-  if (role === 'technician') return assignedTo(project, staffId);
-  return role === 'manager' && valid(staffId) && includes(project?.fields?.['Project Manager'], staffId);
-}
-
 export async function loadEventDetails(airtable, event, staffId, role = 'technician') {
-  if (!hasEventAccess(event, staffId, role) || !valid(event.id)) return null;
+  if (!role || eventRole(event, staffId) !== role || !valid(event.id)) return null;
   const f = event.fields;
   const [clients, managers, tasks, shifts] = await Promise.all([
     byIds(airtable, tables.clients, ['Client Name'], f.Client),
@@ -115,7 +120,7 @@ function httpsUrl(value) {
   if (typeof value !== 'string' || !value) return null;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password ? url : null;
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password ? url : null;
   } catch { return null; }
 }
 
@@ -141,6 +146,9 @@ export async function renderProjectList(airtable, projects, staffId, now = new D
     '<p>Le commesse compariranno qui quando sarai assegnato alla squadra.</p></section>';
 
   const roles = new Map();
+  for (const project of projects) {
+    if (eventRole(project, staffId) === 'manager') roles.set(project.id, new Set(['Responsabile']));
+  }
   for (const shift of await personalShifts(airtable, projects.map(project => project.id), staffId)) {
     const role = typeof shift.ruolo === 'string' ? shift.ruolo.trim() : '';
     if (!role) continue;
@@ -198,7 +206,17 @@ function rows(items) {
       render(value) + '</dd></div>').join('') + '</dl>';
 }
 
-function externalLink(title, value) {
+const statuses = new Map([
+  ['Quote', 'Preventivo'], ['Confirmed', 'Confermato'], ['In Preparation', 'In preparazione'],
+  ['On Site', 'In corso'], ['Completed', 'Completato'], ['Cancelled', 'Annullato'],
+  ['To Do', 'Da fare'], ['In Progress', 'In corso'], ['Done', 'Completata']
+]);
+
+export function statusText(value) {
+  return statuses.get(value) ?? value;
+}
+
+export function externalLink(title, value) {
   const url = httpsUrl(value);
   return url ? '<a class="action" rel="noreferrer" href="' + escapeHtml(url.href) + '">' + escapeHtml(title) + ' ↗</a>' : '';
 }
@@ -207,24 +225,25 @@ function card(id, title, content) {
   return content ? '<section class="card"' + (id ? ' id="' + id + '"' : '') + '><h2>' + title + '</h2>' + content + '</section>' : '';
 }
 
-export function renderEventBody(event, details, showDashboard = true) {
+export function renderEventBody(event, details) {
   const f = event.fields;
   const { clients, managers, tasks, shifts } = details;
   const files = Array.isArray(f['File squadra'])
     ? f['File squadra'].filter(file => downloadUrl(event, file?.id)) : [];
 
-  const locationLinks = externalLink('Apri la mappa', f['Venue Map URL']) +
-    externalLink('Sito della location', f.Venue);
+  const locationLinks = externalLink('Sito della location', f.Venue);
   const summary = card('evento', 'Riepilogo', rows([
-    ['Committente', clients], ['Responsabile', managers], ['Stato', f.Status],
-    ['Tipo', f.TAG], ['Colore flycase', typeof f.Colore === 'string' && f.Colore.trim() ? f.Colore : 'Non assegnato', flycaseBadge],
-    ['Città', f['Città']], ['Sede', f['Venue Name']]
+    ['Committente', clients], ['Responsabile', managers],
+    ['Tipo', f.TAG], ['Colore flycase', typeof f.Colore === 'string' && f.Colore.trim() ? f.Colore : 'Non assegnato', flycaseBadge]
   ]) + (locationLinks ? '<div class="links">' + locationLinks + '</div>' : ''));
 
   const currentTime = Date.now();
   const nextShift = shifts.find(shift => Date.parse(shift.fine) > currentTime);
+  const ongoing = nextShift && Date.parse(nextShift.inizio) <= currentTime;
+  const shiftTitle = ongoing ? 'Fine turno in corso' : 'Prossimo turno';
+  const shiftTime = ongoing ? nextShift.fine : nextShift?.inizio;
   const schedule = card('orari', 'Date e orari', rows([
-    ['Il tuo prossimo turno', humanDate(nextShift?.inizio)],
+    [shiftTitle, humanDate(shiftTime)],
     ['Dal', humanDate(f['Start Date'])], ['Al', humanDate(f['End Date'])],
     ['Inizio montaggio', humanDate(f.Montaggio)], ['Fine montaggio', humanDate(f['Fine Montaggio'])],
     ['Inizio smontaggio', humanDate(f.Smontaggio)], ['Fine smontaggio', humanDate(f['Fine Smontaggio'])]
@@ -243,7 +262,7 @@ export function renderEventBody(event, details, showDashboard = true) {
 
   const attivita = card('attivita', 'Le mie attività', tasks.length ? tasks.map(task =>
     '<article class="block"><h3>' + escapeHtml(task.Task) + '</h3>' + rows([
-      ['Stato', task.Status], ['Priorità', task.Priority], ['Dal', humanDate(task['Start Date'])],
+      ['Stato', statusText(task.Status)], ['Priorità', task.Priority], ['Dal', humanDate(task['Start Date'])],
       ['Entro', humanDate(task['Due Date'])], ['Ora MSR', task['Ora MSR']]
     ]) + '</article>').join('') : '');
 
@@ -259,7 +278,7 @@ export function renderEventBody(event, details, showDashboard = true) {
   const jumps = sections.length > 1 ? '<nav class="section-nav" aria-label="Sezioni della commessa">' +
     sections.map(([id, label]) => '<a href="#' + id + '">' + label + '</a>').join('') + '</nav>' : '';
 
-  return (showDashboard ? '<a class="back" href="/operations">← Torna alle mie commesse</a>' : '') + jumps +
-    (schedule ? '<div class="event-schedule">' + schedule + '</div>' : '') +
-    '<div class="flow">' + summary + turni + attivita + attachments + description + '</div>';
+  const columns = [turni + attivita, summary + attachments + description].filter(Boolean);
+  return jumps + (schedule ? '<div class="event-schedule">' + schedule + '</div>' : '') +
+    '<div class="flow">' + columns.map(column => '<div>' + column + '</div>').join('') + '</div>';
 }

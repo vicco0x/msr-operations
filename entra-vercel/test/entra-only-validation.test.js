@@ -37,7 +37,7 @@ async function fixture(t) {
     .setExpirationTime('1m').encrypt(Buffer.alloc(32, 7));
 
   const datasets = {
-    Staff: [{ id: technician, fields: { Active: true } }],
+    Staff: [{ id: technician, fields: { Active: true, entra_tid: tenant, entra_oid: oid, 'Progetti assegnati': [id] } }],
     tbl9XH4MW3ZlEnoLU: [],
     [technician]: { id: technician, fields: { Active: true } },
     [manager]: { id: manager, fields: { Active: true } },

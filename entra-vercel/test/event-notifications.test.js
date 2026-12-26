@@ -9,23 +9,26 @@ const source = await readFile(new URL('../../airtable/notifica-accessi-commessa.
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const tech = 'rec00000000000001', manager = 'rec00000000000002', project = 'rec00000000000003';
 
-async function run({ previous = [], managers = [manager], active = true, saved = [], added = [tech] } = {}) {
-  const output = {}, records = [];
+async function run({ previous = [], managers = [manager], active = true, saved = [], added = [tech], reservations = [], beforeRecheck } = {}) {
+  const output = {}, records = reservations;
   const projectRecord = {
     getCellValue: key => (key === 'flduuVX2r4I87rxYh' ? added : managers).map(id => ({ id })),
     getCellValueAsString: key => key === 'fldI9NkYsgoCZyVgX' ? JSON.stringify(previous) : 'Evento Fittizio'
   };
   const people = [...new Set([tech, manager, ...added])].map((id, i) => ({
-    id, getCellValue: () => i === 1 || active,
+    id, getCellValue: key => key === 'fld3oBhc5uHvzmAkS' && (i === 1 || active),
     getCellValueAsString: key => key === 'fldwTfE0HoSyxcam6' ? 'test' + i + '@example.test' : 'Nome fittizio ' + i
   }));
   const base = { getTable: id => ({
     tblIdSr8eujAaVaew: { selectRecordAsync: async () => projectRecord, updateRecordAsync: async () => {} },
     tblyavHvuRMgheAtn: { selectRecordsAsync: async () => ({ records: people }) },
     tbl9XH4MW3ZlEnoLU: {
-      selectRecordsAsync: async () => ({ records: saved.map(row => ({getCellValueAsString: key => row.fields[key] || ''})) }),
+      selectRecordsAsync: async () => {
+        if (records.length) beforeRecheck?.(people);
+        return { records: [...saved,...records].map(row => ({id: row.id, getCellValueAsString: key => row.fields[key] || ''})) };
+      },
       createRecordsAsync: async batch => batch.map(row => {
-        row.id = 'rec' + String(records.length + 10).padStart(14, '0');
+        row.id = 'rec' + String(saved.length + records.length + 10).padStart(14, '0');
         records.push(row);
         return row.id;
       })
@@ -98,4 +101,19 @@ test('anche una conferma incerta resta riservata e non provoca un reinvio', asyn
     { config: () => ({ invitationId: records[0].id, fingerprint: records[1].fields.Impronta }) },
     { getTable: () => ({ selectRecordAsync: async () => ({ getCellValueAsString: key => records[0].fields[key] }) }) }
   ), /non corrisponde/);
+});
+
+test('due preparazioni sovrapposte sospendono gli invii ambigui e conservano le prenotazioni', async () => {
+  const reservations = [];
+  const attempts = await Promise.allSettled([run({ reservations }), run({ reservations })]);
+  assert.equal(attempts.filter(result => result.status === 'fulfilled' && result.value.output.totale > 0).length, 0);
+  assert.ok(attempts.every(result => result.status === 'rejected' && /sovrapposte/.test(result.reason.message)));
+  assert.equal(reservations.length, 4);
+  assert.equal((await run({ saved: reservations })).output.totale, 0);
+});
+
+test('la modifica del contatto durante la preparazione ferma Outlook', async () => {
+  await assert.rejects(() => run({ beforeRecheck: people => {
+    people[0].getCellValueAsString = () => 'modificato@example.test';
+  } }), /contatto cambiato/);
 });
