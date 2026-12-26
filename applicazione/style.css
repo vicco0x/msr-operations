@@ -10,6 +10,11 @@
   --brand: #ac2438;
   --brand-hover: #86182a;
   --soft: #fbefef;
+  --success-bg: #e1f1e8;
+  --success-ink: #176140;
+  --success-dot: #248a52;
+  --neutral-bg: #e6e7eb;
+  --neutral-ink: #454956;
   --radius: 16px;
 }
 * { box-sizing: border-box }
@@ -30,8 +35,8 @@ button { font: inherit; cursor: pointer }
 
 .app-nav { background: var(--nav); color: white }
 .nav-inner, .app-main { width: min(100% - 3rem, 1112px); margin-inline: auto }
-.nav-inner { display: flex; gap: 1.4rem; align-items: center; padding-block: .9rem }
-.app-nav .brand { margin-right: auto }
+.nav-inner { display: flex; flex-wrap: wrap; gap: 1.4rem; align-items: center; padding-block: .9rem }
+.app-nav .brand { margin-right: auto; min-height: 44px }
 .app-nav .brand-name { padding-left: 1rem; border-left: 1px solid #525560; letter-spacing: .01em }
 .nav-link, .logout-form button { min-height: 44px; display: flex; align-items: center; padding: .5rem 1rem; border-radius: 9px; font-size: .9rem; font-weight: 650; color: white; text-decoration: none }
 .nav-link:hover, .logout-form button:hover { background: #373943 }
@@ -43,19 +48,19 @@ button { font: inherit; cursor: pointer }
 .hero-meta { display: flex; gap: .65rem 1rem; align-items: center; flex-wrap: wrap; margin-top: .9rem; color: var(--muted); overflow-wrap: anywhere }
 .hero-meta .action { margin-left: auto; background: var(--brand); color: white; border: 0 }
 .hero-meta .action:hover { background: var(--brand-hover) }
-.status { display: inline-flex; align-items: center; gap: .45rem; border-radius: 6px; padding: .25rem .55rem; background: #e6e7eb; color: #454956; font-size: .84rem; font-weight: 680 }
-.status[data-active] { background: #e1f1e8; color: #176140 }
-.status[data-active]::before { content: ""; height: .45rem; width: .45rem; background: #248a52; border-radius: 50% }
+.status { display: inline-flex; align-items: center; gap: .45rem; border-radius: 6px; padding: .25rem .55rem; background: var(--neutral-bg); color: var(--neutral-ink); font-size: .84rem; font-weight: 680 }
+.status[data-active] { background: var(--success-bg); color: var(--success-ink) }
+.status[data-active]::before { content: ""; height: .45rem; width: .45rem; background: var(--success-dot); border-radius: 50% }
 .section-nav { display: flex; flex-wrap: wrap; column-gap: 1.2rem; margin-bottom: 1.1rem; border-bottom: 1px solid #d5d6dc }
 .section-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem .1rem; color: #4d505d; font-size: .9rem; font-weight: 660; text-decoration: none; border-bottom: 2px solid transparent }
 .section-nav a:hover, .section-nav a:focus-visible { color: var(--brand); border-color: var(--brand) }
 .card { scroll-margin-top: 1rem }
 .card:target { outline: 2px solid var(--brand) }
 .auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(18rem, .9fr) minmax(0, 1.1fr) }
-.auth-brand { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; padding: clamp(1.5rem, 5vw, 5rem); background: #201d24; color: white; isolation: isolate }
-.auth-brand::after { content: ""; position: absolute; z-index: -1; inset: 20% -35% -55% 0; pointer-events: none; background: repeating-linear-gradient(130deg, transparent 0 42px, #e06b8026 43px 44px, transparent 45px 68px), radial-gradient(ellipse at bottom right,#a12840 0%,transparent 66%); transform: rotate(-10deg) }
+.auth-brand { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; padding: clamp(1.5rem, 5vw, 5rem); background: var(--nav); color: white; isolation: isolate }
+.auth-brand::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: linear-gradient(125deg, transparent 63%, #ac243829 63% 74%, transparent 74% 77%, #ac243852 77%) }
 .auth-brand .mark { width: 9rem }
-.auth-product { font-size: clamp(2.6rem, 5.5vw, 5.6rem); font-weight: 800; letter-spacing: -.045em; line-height: .96 }
+.auth-product { font-size: clamp(2.6rem, 5.5vw, 5.6rem); font-weight: 800; letter-spacing: -.04em; line-height: .96 }
 .auth-product::before { content: ""; display: block; width: 2rem; height: 4px; background: #f47785; margin-bottom: 1rem }
 .auth-main { align-self: center; width: min(100%, 34rem); margin-inline: auto; padding: clamp(1.3rem, 5vw, 3rem) }
 .auth-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: clamp(1.3rem, 4vw, 2.35rem); box-shadow: 0 12px 40px #27212b0b }
@@ -80,12 +85,17 @@ button { font: inherit; cursor: pointer }
 .empty h2 { margin-bottom: .45rem; color: var(--ink) }
 
 .event-schedule { margin-bottom: 1rem }
-.event-schedule .card { border-top: 3px solid var(--brand) }
+.event-schedule h2 { color: var(--brand) }
 .event-schedule dt { font-weight: 600 }
 .event-schedule .detail { border-top: 0; padding-block: 0 }
-.event-schedule .detail + .detail { padding-left: .95rem; border-left: 1px solid var(--line) }
-.event-schedule dl { grid-template-columns: repeat(auto-fit,minmax(min(100%, 166px),1fr)); row-gap: 1rem }
+@container (min-width: 46rem) {
+  .event-schedule dl:has(> :nth-child(7)) { grid-template-columns: repeat(12,minmax(0,1fr)) }
+  .event-schedule dl:has(> :nth-child(7)) > .detail { grid-column: span 3 }
+  .event-schedule dl:has(> :nth-child(7)) > .detail:nth-child(-n+3) { grid-column: span 4; border-bottom: 1px solid var(--line); padding-bottom: .85rem }
+}
+.event-schedule dl { grid-template-columns: repeat(auto-fit,minmax(min(100%, 10rem),1fr)); row-gap: 1rem }
 .event-schedule dd { font-weight: 750 }
+.clock { display: inline-block; color: var(--brand) }
 .flow { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(2, minmax(0,1fr)) }
 .flow:has(> :only-child) { grid-template-columns: minmax(0,1fr) }
 .flow > div { display: grid; gap: 1rem; min-width: 0 }
@@ -127,12 +137,13 @@ dd { text-wrap: balance; font-size: .93rem; font-weight: 580; margin: .14rem 0 0
   .hero-meta .action { margin-left: 0; font-size: .85rem }
   .hero-meta .place { width: 100%; order: -1 }
   .event-schedule dl { grid-template-columns: repeat(2, minmax(0,1fr)) }
-  .event-schedule .detail + .detail { padding-left: 0; border-left: none }
+  .event-schedule .detail .clock, .block .clock { display: block }
   .event-schedule .detail:first-child:nth-last-child(odd) { grid-column: 1 / -1 }
+  .event-schedule .detail:first-child:nth-last-child(odd) .clock { display: inline-block }
   .auth { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr }
   .auth-brand { gap: 2.25rem; padding: 1.6rem 1.3rem 1.8rem }
   .auth-brand .mark { width: 6.5rem }
-  .auth-product { font-size: clamp(2.4rem, 10vw, 3.3rem) }
+  .auth-product { font-size: clamp(2rem, 10vw, 3.3rem) }
   .auth-main { align-self: start; padding: 1.4rem 1rem }
   .flow { grid-template-columns: minmax(0,1fr) }
   .project-link { padding: 1rem; gap: .25rem }
@@ -147,6 +158,23 @@ dd { text-wrap: balance; font-size: .93rem; font-weight: 580; margin: .14rem 0 0
   .auth-panel { padding: 1rem }
   .auth-panel a { font-size: .9rem }
   .event-schedule dl, .block dl { grid-template-columns: minmax(0,1fr) }
+}
+::selection { background: var(--brand); color: var(--panel) }
+body { overflow-wrap: anywhere }
+.nav-inner > *, .files span, .hero-meta > * { min-width: 0 }
+.app-main, .auth-panel { container-type: inline-size }
+.auth-panel a { text-align: center }
+.auth-brand .mark { max-width: 100% }
+.files a { flex-wrap: wrap; gap: .25rem .65rem }
+.files span { flex: 1 1 9rem }
+.files small { margin-left: auto }
+.card .action { margin-top: .8rem }
+.event-schedule dd, .block dd { font-variant-numeric: tabular-nums }
+@container (max-width: 18rem) {
+  .project-link .detail, .event-schedule dl, .block dl, .card dl { grid-template-columns: minmax(0,1fr) }
+  .project-link .detail { padding-block: .2rem }
+  .section-nav { gap: .15rem .65rem }
+  .auth-panel a { padding-inline: .35rem; flex-wrap: wrap }
 }
 @media (forced-colors: active) {
   a { text-decoration: underline }

@@ -46,6 +46,33 @@ function identity($token,$nonce){
        !hash_equals($nonce,$c->nonce??'')) throw new RuntimeException();
     return $c->oid;
 }
+// Share a rolling window across PHP workers on this host. Store timestamps only.
+function airtableSlot(){
+    $dir=__DIR__.'/sessions';
+    if(!is_dir($dir)&&!mkdir($dir,0700)&&!is_dir($dir)) throw new RuntimeException();
+    $file=fopen($dir.'/airtable-window.php','c+');
+    if(!$file) throw new RuntimeException();
+    $deadline=microtime(true)+5;
+    try{
+        do{
+            if(!flock($file,LOCK_EX)) throw new RuntimeException();
+            rewind($file);
+            $now=microtime(true);
+            $times=array_values(array_filter(array_map('floatval',explode(',',stream_get_contents($file))),
+                fn($t)=>$t>$now-1.05 && $t<=$now));
+            if(count($times)<5){
+                $times[]=$now;
+                rewind($file);
+                $line=implode(',',$times);
+                if(!ftruncate($file,0)||fwrite($file,$line)!==strlen($line)||!fflush($file)) throw new RuntimeException();
+                return;
+            }
+            flock($file,LOCK_UN);
+            usleep(max(1000,(int)(($times[0]+1.05-$now)*1000000)));
+        }while(microtime(true)<$deadline);
+        throw new RuntimeException('Airtable busy',429);
+    }finally{fclose($file);}
+}
 function records($table,$filter,$fields,$write=false){
     global $cfg;
     $token=$cfg[$write?'invite_token':'read_token'];
@@ -53,9 +80,7 @@ function records($table,$filter,$fields,$write=false){
     foreach($fields as $f) $url.='&fields[]='.rawurlencode($f);
     $result=[]; $offset='';
     do {
-        static $next=0;
-        usleep(max(0,(int)(($next-microtime(true))*1000000)));
-        $next=microtime(true)+0.225;
+        airtableSlot();
         $data=request($url.$offset,['Authorization: Bearer '.$token]);
         foreach($data['records'] as $r) $result[$r['id']]=$r['fields'];
         $offset=isset($data['offset'])?'&offset='.rawurlencode($data['offset']):'';

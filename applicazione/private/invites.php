@@ -63,6 +63,7 @@ function invite($id){
         return 'identity_conflict';
     }
     try{
+        airtableSlot();
         request(BASE.'tblyavHvuRMgheAtn/'.$id,['Authorization: Bearer '.$cfg['invite_token'],'Content-Type: application/json'],
             json_encode(['fields'=>['entra_tid'=>TENANT,'entra_oid'=>$oid,'Invitato il'=>str_replace(' ','T',$when).'Z']]),'PATCH');
     }catch(Throwable){return 'sync_pending';}

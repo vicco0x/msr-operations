@@ -11,11 +11,14 @@ function lookup($table,$ids,$fields){
 function one($v){
     return is_array($v)&&count($v)===1&&validId($v[0]??null)?$v[0]:null;
 }
-function shifts($ids,$staff){
+function shifts($ids,$staff,$rolesOnly=false){
     $own=[]; $out=[];
     foreach(array_chunk($ids,35) as $chunk){
         $filter='AND('.batchFormula($chunk,'{commessa}').',{destinazione}="Commessa",{presenza}="Presente")';
-        $rows=records('tblw7fHOQXGCd0AA4',$filter,['persona','pubblicazione','commessa','destinazione','presenza','inizio','fine','ruolo','luogo','incarico','mezzo','alloggio','mappa_alloggio']);
+        $fields=['persona','pubblicazione','commessa','destinazione','presenza','inizio','fine','ruolo'];
+        if(!$rolesOnly) $fields=array_merge($fields,['luogo','incarico','mezzo','alloggio','mappa_alloggio']);
+        else $filter='AND('.$filter.',{ruolo}!="")';
+        $rows=records('tblw7fHOQXGCd0AA4',$filter,$fields);
         foreach($rows as $s){
             if(one($s['persona']??null)===$staff&&in_array($s['commessa']??null,$chunk,true)&&
               ($s['destinazione']??'')==='Commessa'&&($s['presenza']??'')==='Presente'&&one($s['pubblicazione']??null)) $own[]=$s;
@@ -40,6 +43,7 @@ function projectView($person,$id,$file){
     $ids=$id?[$id]:array_merge($person['Progetti assegnati']??[],$person['Progetti gestiti']??[]);
     $fields=['Project Name','Assigned Staff','Project Manager','Start Date','End Date','Città','Venue Name'];
     if($id) $fields=array_merge($fields,['Client','Status','TAG','Colore','Venue Map URL','Venue','Montaggio','Fine Montaggio','Smontaggio','Fine Smontaggio','Description','File squadra','Tasks']);
+    if($file) $fields=['Assigned Staff','Project Manager','File squadra'];
     $projects=[];
     foreach(lookup('tblIdSr8eujAaVaew',$ids,$fields) as $key=>$f){
         $tech=in_array($staff,$f['Assigned Staff']??[],true);
@@ -72,6 +76,6 @@ function projectView($person,$id,$file){
         page(200,$f['Project Name']??'Commessa','',compact('event','clients','managers','tasks','shifts'));
     }
     if($id) page(404,'Commessa non disponibile');
-    $shifts=array_map(fn($s)=>array_intersect_key($s,['commessa'=>1,'ruolo'=>1]),shifts(array_column($projects,'id'),$staff));
+    $shifts=array_map(fn($s)=>array_intersect_key($s,['commessa'=>1,'ruolo'=>1]),shifts(array_column($projects,'id'),$staff,true));
     page(200,'Le mie commesse','',compact('projects','shifts'));
 }

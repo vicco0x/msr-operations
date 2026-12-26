@@ -13,6 +13,6 @@ Il pacchetto contiene solo la directory applicazione. Estrarlo localmente prima 
 
 ## Riproduzione
 
-Dalla radice eseguire node aruba/build.mjs per rigenerare i template e il modulo browser dalla UI di Vercel. In applicazione/private eseguire composer install --no-dev --prefer-dist e composer audit. Il pacchetto include vendor. Escludere config.php e sessions.
+Dalla radice eseguire node aruba/build.mjs per rigenerare i due template di base dalla UI di Vercel. Il contenuto è generato da private/view.php. CSS e ui.js sono autonomi. In applicazione/private eseguire composer install --no-dev --prefer-dist e composer audit. Il pacchetto include vendor. Escludere config.php e sessions.
 
 I test si eseguono esclusivamente in una rete Docker locale temporanea con MySQL 8.0 denominato msr-test-db, password fittizia fixture, schema Sql1031595_2 creato con install.sql. Montare il repository in sola lettura su /src in PHP 8.5 CLI con pdo_mysql e avviare sh /src/aruba/local.sh su 127.0.0.1:19845 mappato alla porta 8000. Eseguire node aruba/browser.cjs con playwright-core e Chrome. Il server di test usa risposte simulate, senza dati aziendali. Eliminarlo dopo la prova.

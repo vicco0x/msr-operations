@@ -13,10 +13,20 @@ function page($status,$title,$body='',$view=null){
     http_response_code($status);
     header('Content-Type: text/html; charset=utf-8');
     $template=require __DIR__.'/private/'.($view?'workspace':'login').'.php';
-    if($view) header('Referrer-Policy: same-origin');
-    if($view) $body='<div id="content" data-view="'.htmlspecialchars(json_encode($view,JSON_THROW_ON_ERROR),ENT_QUOTES).'">Caricamento…</div><script type="module" src="/applicazione/ui.js"></script>';
-    elseif(!$body) $body='<a href="/applicazione/operations">Torna alle commesse</a>';
-    echo strtr($template,['TITLE'=>htmlspecialchars($title,ENT_QUOTES),'CONTENT'=>$body]);
+    $meta='';
+    if($view){
+        header('Referrer-Policy: same-origin');
+        require_once __DIR__.'/private/view.php';
+        if(isset($view['event'])){
+            $template=str_replace(' aria-current="page"','',$template);
+            $meta=eventMeta($view['event']['fields']);
+            $body=eventBody($view);
+        }else $body=projectList($view);
+        $body.='<script defer src="/applicazione/ui.js"></script>';
+    }elseif(!$body){
+        $body='<p>Controlla il link o chiedi al responsabile di verificare la tua assegnazione.</p><a href="/applicazione/operations">Torna alle commesse</a>';
+    }
+    echo strtr($template,['TITLE'=>htmlspecialchars($title,ENT_QUOTES),'EVENT_META'=>$meta,'CONTENT'=>$body]);
     exit;
 }
 function forget(){
@@ -73,7 +83,7 @@ try {
             'code_challenge_method'=>'S256','code_challenge'=>b64(hash('sha256',$verifier,true))]));
     }
     if($path==='/auth/callback'){
-        $p=$_SESSION['pending']??null; $_SESSION=[];
+        $p=$_SESSION['pending']??null; $_SESSION=['resume'=>$p['next']??'/operations'];
         if(!$p||$p['until']<=time()||!is_string($_GET['code']??null)||!is_string($_GET['state']??null)||!hash_equals($p['state'],$_GET['state'])) go(ROOT.'/auth/failed');
         try {
             $token=exchange(['grant_type'=>'authorization_code','code'=>$_GET['code'],'redirect_uri'=>$callback,'code_verifier'=>$p['verifier']]);
@@ -85,7 +95,13 @@ try {
         $_SESSION=['until'=>time()+28800,'oid'=>$oid,'staff'=>$person['id']];
         go(ROOT.$p['next']);
     }
-    if($path==='/auth/failed'||$path==='/auth/inactive') page(403,$path==='/auth/failed'?'Accesso Microsoft non completato':'Accesso Operations non attivo','<a href="/applicazione/auth/login">Cambia account</a>');
+    if($path==='/auth/failed'||$path==='/auth/inactive'){
+        $retry=ROOT.'/auth/login?next='.rawurlencode($_SESSION['resume']??'/operations');
+        if($path==='/auth/failed') page(403,'Accesso Microsoft non completato',
+            '<p>La sessione può essere scaduta. Riprova con l’indirizzo che ha ricevuto l’invito.</p><a href="'.$retry.'">Riprova</a>');
+        page(403,'Accesso Operations non attivo',
+            '<p>Verifica di aver scelto l’account invitato. Se è quello corretto, chiedi al responsabile di verificare il tuo accesso.</p><a href="'.$retry.'">Cambia account</a>');
+    }
     if(preg_match('~^/e/([a-f0-9]{32})$~D',$path,$m)){
         $links=records('tbl9XH4MW3ZlEnoLU','{Impronta}="'.hash('sha256',$m[1]).'"',['Commessa ID','Staff ID','Scadenza Unix','Ambito']);
         $l=reset($links);
@@ -106,5 +122,7 @@ try {
 } catch(Throwable $e){
     error_log('MSR Operations '.get_class($e).' '.basename($e->getFile()).' '.$e->getLine());
     if(($path??'')==='/hooks/invita'){http_response_code(503); header('Content-Type: application/json'); exit('{"status":"service_unavailable"}');}
-    page(503,'Operations temporaneamente non disponibile');
+    $retry=isset($pattern,$path)&&preg_match($pattern,$path)?$path:'/operations';
+    header('Retry-After: 30');
+    page(503,'Operations temporaneamente non disponibile','<p>Attendi 30 secondi e riprova. Se il problema continua, contatta il responsabile.</p><a href="/applicazione'.$retry.'">Riprova</a>');
 }
