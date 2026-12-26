@@ -10,6 +10,14 @@ const fields = [
 ];
 const { records } = await base.getTable("Staff").selectRecordsAsync({ fields });
 const text = (record, field) => record.getCellValueAsString(field).replace(/\s+/g, " ").trim();
+function disabledOn(record) {
+    const value = record.getCellValue("Data disattivazione");
+    if (!value) return "Data non registrata";
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+        ? date.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })
+        : text(record, "Data disattivazione");
+}
 const guests = records
     .filter(record =>
         text(record, "Employment Type") === "Freelance" &&
@@ -31,7 +39,7 @@ output.set("body", guests.length ? [
     "",
     ...guests.map(record => [
         text(record, "Name") || record.id, text(record, "Email") || "Email assente",
-        text(record, "Data disattivazione") || "Data non registrata", text(record, "entra_oid")
+        disabledOn(record), text(record, "entra_oid")
     ].join(" | ")),
     "",
     "Utenti Microsoft Entra: https://entra.microsoft.com/#view/Microsoft_AAD_UsersAndTenants/UserManagementMenuBlade/~/AllUsers"

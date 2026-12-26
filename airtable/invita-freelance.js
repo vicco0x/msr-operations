@@ -1,16 +1,17 @@
-// Inputs: recordId from the Staff trigger, hookUrl from configuration.
-// Secret: hookSecret, stored in the automation's secret inputs.
-const { recordId, hookUrl } = input.config();
-const response = await fetch(hookUrl, {
+const hookSecret = input.secret('hookSecret');
+if (!hookSecret) throw new Error("Configura il segreto di produzione per gli inviti MSR.");
+const { recordId } = input.config();
+const response = await fetch("https://msr-operations-entra.vercel.app/hooks/invita", {
     method: "POST",
+    redirect: "error",
     headers: {
         "Content-Type": "application/json",
-        "X-Hook-Secret": input.secret.hookSecret
+        "X-Hook-Secret": hookSecret
     },
     body: JSON.stringify({ recordId })
 });
 const { status } = await response.json();
 output.set("statoInvito", status);
-if (!response.ok || ["review", "identity_conflict", "conflict"].includes(status)) {
+if (!response.ok || !["invited", "already_linked", "retry", "sync_pending", "not_eligible"].includes(status)) {
     throw new Error("Invito freelance: " + status);
 }

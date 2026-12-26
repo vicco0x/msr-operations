@@ -50,14 +50,33 @@ test('report vuoto non abilita Outlook; tenant errato ferma il report', async ()
 test('trigger orario: invia al webhook solo l’azione retry_due, senza dati Staff', async () => {
   const outputs = {};
   await new AsyncFunction('input', 'output', 'fetch', retrySource)(
-    { config: () => ({ hookUrl: 'https://example.test/hooks/invita' }), secret: { hookSecret: 'fixture' } },
+    { secret: key => key === 'hookSecret' ? 'fixture' : undefined },
     { set: (k, v) => { outputs[k] = v; } },
     async (url, options) => {
-      assert.equal(url, 'https://example.test/hooks/invita');
+      assert.equal(url, 'https://msr-operations-entra.vercel.app/hooks/invita');
       assert.equal(options.headers['X-Hook-Secret'], 'fixture');
       assert.deepEqual(JSON.parse(options.body), { action: 'retry_due' });
       return Response.json({ status: 'completed', results: { invited: 1 } });
     }
   );
   assert.deepEqual(outputs.esiti, { invited: 1 });
+});
+
+test('il trigger Staff usa il segreto configurato e inoltra solo il record ID', async () => {
+  const source = await readFile(new URL('../../airtable/invita-freelance.js', import.meta.url), 'utf8');
+  const script = new AsyncFunction('input', 'output', 'fetch', source);
+  const recordId = 'rec00000000000001';
+  const input = {
+    secret: key => key === 'hookSecret' ? 'fixture' : undefined,
+    config: () => ({ recordId })
+  };
+  const output = {};
+  await script(input, {set: (k,v) => { output[k] = v; }}, async (url, options) => {
+    assert.equal(url, 'https://msr-operations-entra.vercel.app/hooks/invita');
+    assert.equal(options.headers['X-Hook-Secret'], 'fixture');
+    assert.deepEqual(JSON.parse(options.body), { recordId });
+    return Response.json({status: 'already_linked'});
+  });
+  assert.equal(output.statoInvito, 'already_linked');
+  await assert.rejects(() => script({secret: () => undefined}, {}, () => assert.fail()), /segreto/);
 });

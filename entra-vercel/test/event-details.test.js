@@ -37,7 +37,7 @@ async function fixture(t) {
     .setExpirationTime('1m').encrypt(Buffer.alloc(32, 7));
 
   const datasets = {
-    Staff: [{ id: technician, fields: { Active: true } }],
+    Staff: [{ id: technician, fields: { Active: true, entra_tid: tenant, entra_oid: oid, 'Progetti assegnati': [id] } }],
     tbl9XH4MW3ZlEnoLU: [],
     [technician]: { id: technician, fields: { Active: true } },
     [manager]: { id: manager, fields: { Active: true } },
@@ -130,45 +130,66 @@ test('URL esterni dei file limitati al dominio Airtable e turni senza pubblicazi
   assert.doesNotMatch(body, /Verifica cablaggio|Pianta squadra\.pdf/);
 });
 
-test('link ricevuto via email: entra senza Microsoft, limita la commessa e revoca dopo rimozione', async t => {
+test('il link storico apre solo la destinazione e richiede la propria identità Entra', async t => {
   const { get, datasets } = await fixture(t);
-  delete process.env.ENTRA_CLIENT_ID;
   const scope = process.env.MSR_PILOT_LINK_SCOPE;
   process.env.MSR_PILOT_LINK_SCOPE = [id, technician, Math.floor(Date.now()/1000) - 60].join(':');
   assert.equal((await get('/e/' + code, false)).code, 404);
   process.env.MSR_PILOT_LINK_SCOPE = scope;
-  assert.equal((await get(eventUrl, false)).code, 404);
   assert.equal((await get('/e/' + 'b'.repeat(32), false)).code, 404);
   const opened = await get('/e/' + code, false);
   assert.equal(opened.code, 303);
   assert.equal(opened.headers.Location, eventUrl);
-  const cookie = opened.headers['Set-Cookie'].split(';')[0];
-  assert.equal((await get('/operations/event/' + other, cookie)).code, 404);
-  const view = await get(eventUrl, cookie);
-  assert.equal(view.code, 200);
-  assert.match(view.body, /Evento fittizio/);
-  assert.match(view.body, /<div class="event-link-shell">/);
-  assert.doesNotMatch(view.body, /Torna alle mie commesse|aria-label="Navigazione principale"|action="\/auth\/logout"/);
-  assert.equal((await get(eventUrl + '/file/' + file, cookie)).code, 303);
+  assert.equal(opened.headers['Set-Cookie'], undefined);
+  assert.equal((await get(eventUrl, false)).code, 401);
+  assert.equal((await get(eventUrl + '/file/' + file, false)).code, 401);
   datasets.tblIdSr8eujAaVaew[0].fields['Assigned Staff'] = [other];
-  assert.equal((await get(eventUrl, cookie)).code, 404);
-  assert.equal((await get(eventUrl + '/file/' + file, cookie)).code, 404);
+  assert.equal((await get(eventUrl)).code, 404);
+  assert.equal((await get(eventUrl + '/file/' + file)).code, 404);
 });
 
-test('link salvato in Airtable per il project manager senza assegnazione tecnica', async t => {
+test('il responsabile autenticato può vedere la propria commessa finché la gestisce', async t => {
   const { get, datasets } = await fixture(t);
-  const managerCode = 'b'.repeat(32);
   datasets.tbl9XH4MW3ZlEnoLU.push({ fields: {
     'Commessa ID': id, 'Staff ID': manager, 'Scadenza Unix': Math.floor(Date.now()/1000) + 60, Ambito: 'manager'
   } });
-  const result = await get('/e/' + managerCode, false);
+  const result = await get('/e/' + 'b'.repeat(32), false);
   assert.equal(result.code, 303);
-  const cookie = result.headers['Set-Cookie'].split(';')[0];
-  const view = await get(eventUrl, cookie);
-  assert.equal(view.code, 200);
-  assert.doesNotMatch(view.body, /Verifica cablaggio|Cablaggio palco/);
-  datasets.tblIdSr8eujAaVaew[0].fields['Project Manager'] = [];
-  assert.equal((await get(eventUrl, cookie)).code, 404);
+  assert.equal(result.headers['Set-Cookie'], undefined);
+  assert.equal((await get(result.headers.Location, false)).code, 401);
+  const project = datasets.tblIdSr8eujAaVaew[0].fields;
+  project['Assigned Staff'] = [other];
+  project['Project Manager'] = [technician];
+  datasets.Staff[0].fields['Progetti gestiti'] = [id];
+  datasets.Staff[0].fields['Progetti assegnati'] = [];
+  assert.equal((await get(eventUrl)).code, 200);
+  assert.equal((await get(eventUrl + '/file/' + file)).code, 303);
+  assert.match((await get('/operations')).body, /Responsabile/);
+  project['Project Manager'] = [];
+  assert.equal((await get(eventUrl)).code, 404);
+  assert.doesNotMatch((await get('/operations')).body, /Evento fittizio/);
+});
+
+test('la sessione viene rifiutata se Staff è ambiguo, disattivato, rimosso o scollegato', async t => {
+  const { get, datasets } = await fixture(t);
+  const person = datasets.Staff[0];
+  const duplicate = { ...person, id: other };
+  for (const people of [[person, duplicate], [], ...[{Active: false}, {'Rimosso da Entra': true}, {entra_tid: oid}, {entra_oid: tenant}]
+    .map(changes => [{id: person.id, fields: {...person.fields, ...changes}}])]) {
+    datasets.Staff = people;
+    const result = await get(eventUrl);
+    assert.equal(result.code, 403);
+    assert.doesNotMatch(result.body, /Evento fittizio|Pianta squadra/);
+    assert.ok(result.headers['Set-Cookie'].every(value => value.endsWith('Max-Age=0')));
+  }
+});
+
+test('un elenco vuoto evita la lettura delle altre commesse', async t => {
+  const { get, datasets, network } = await fixture(t);
+  datasets.Staff[0].fields['Progetti assegnati'] = [];
+  const result = await get('/operations');
+  assert.match(result.body, /Nessuna commessa assegnata/);
+  assert.equal(network.mock.callCount(), 1);
 });
 
 test('scheda con navigazione e badge per i quattro colori Airtable e fallback neutro', async t => {
@@ -194,6 +215,7 @@ test('dashboard ordina le commesse e mostra solo i ruoli pubblicati del tecnico'
   const { get, datasets } = await fixture(t);
   const fields = datasets.Projects[0].fields;
   fields['Start Date'] = '2099-01-03';
+  datasets.Staff[0].fields['Progetti assegnati'].push(rec(40), rec(41));
   datasets.Projects.unshift(
     { id: rec(40), fields: { 'Project Name': 'Commessa successiva', 'Assigned Staff': [technician], 'Start Date': '2099-02-01' } },
     { id: rec(41), fields: { 'Project Name': 'Commessa privata', 'Assigned Staff': [other], 'Start Date': '2099-01-01' } }
@@ -218,7 +240,10 @@ test('la scheda Entra consente Esci e accetta il POST solo dalla stessa origine'
   const signedOut = await request('/auth/logout', true, 'POST', { origin });
   assert.equal(signedOut.code, 303);
   assert.equal(signedOut.headers.Location, '/');
-  assert.match(signedOut.headers['Set-Cookie'], /^__Host-msr_session=;.*Max-Age=0$/);
+  const expired = signedOut.headers['Set-Cookie'];
+  assert.equal(expired.length, 3);
+  assert.ok(expired.every(value => value.endsWith('Max-Age=0')));
+  assert.deepEqual(expired.map(value => value.split('=')[0]), ['__Host-msr_session', '__Host-msr_login', '__Host-msr_event']);
   const anonymous = await get(eventUrl, false);
   assert.equal(anonymous.code, 401);
   assert.ok(anonymous.body.includes('/auth/login?next=' + encodeURIComponent(eventUrl)));
