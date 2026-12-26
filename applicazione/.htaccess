@@ -1,0 +1,4 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule ^private(/|$) - [F,NC]
+RewriteRule ^(operations(/.*)?|auth/[^/]+|api/link-codes|hooks/invita|e/[^/]+|)$ index.php [END]

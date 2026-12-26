@@ -12,3 +12,7 @@ dist/
 *.key
 *.pfx
 *.p12
+
+/applicazione/private/config.php
+/applicazione/private/vendor/
+/applicazione/private/sessions/
