@@ -70,6 +70,7 @@ async function fixture(t) {
     })),
     tblonapGA0tfUB6ZG: [{ id: plan, fields: { giorno: '2027-01-03', pubblicazione_corrente: [publication], numero_pubblicazione: 2 } }]
   };
+  datasets.Projects = datasets.tblIdSr8eujAaVaew;
   const network = t.mock.method(globalThis, 'fetch', async input => {
     const url = new URL(input);
     assert.equal(url.host, 'api.airtable.com');
@@ -77,21 +78,22 @@ async function fixture(t) {
     assert.ok(datasets[table], table);
     return Response.json(Array.isArray(datasets[table]) ? { records: datasets[table] } : datasets[table]);
   });
-  async function get(url, authenticated = true) {
+  async function request(url, authenticated = true, method = 'GET', extraHeaders = {}) {
     const headers = {};
     let body, code;
-    await handler({ url, method: 'GET', headers: typeof authenticated === 'string' ? { cookie: authenticated } : authenticated ? { cookie: '__Host-msr_session=' + session } : {} },
+    const cookie = typeof authenticated === 'string' ? authenticated : authenticated ? '__Host-msr_session=' + session : '';
+    await handler({ url, method, headers: { cookie, ...extraHeaders } },
       { setHeader(k, v) { headers[k] = v; }, status(n) { code = n; return this; }, end(value) { body = value; } });
     return { body, code, headers };
   }
-  return { datasets, network, get };
+  return { datasets, network, get: request, request };
 }
 
 test('scheda completa per l’assegnatario con dati personali e file squadra', async t => {
   const { get } = await fixture(t);
   const { body, code } = await get(eventUrl);
   assert.equal(code, 200);
-  assert.ok(body.includes('color-scheme:dark'));
+  assert.match(body, /<div class="workspace">/);
   assert.ok(body.includes(encodeURIComponent('fill="#ffffff"')));
   for (const value of ['Evento fittizio', 'Cliente fittizio', 'Responsabile fittizio', 'Verde', '19:00 UTC',
     'Verifica cablaggio', 'Bilico', 'Hotel fittizio', 'Cablaggio palco', 'Pianta squadra.pdf', '&lt;script&gt;']) {
@@ -124,7 +126,7 @@ test('URL esterni dei file limitati al dominio Airtable e turni senza pubblicazi
   datasets.tblonapGA0tfUB6ZG[0].fields.pubblicazione_corrente = [];
   assert.equal((await get(eventUrl + '/file/' + file)).code, 404);
   const { body } = await get(eventUrl);
-  assert.match(body, /Nessun turno pubblicato/);
+  assert.doesNotMatch(body, /id="turni"|id="file"/);
   assert.doesNotMatch(body, /Verifica cablaggio|Pianta squadra\.pdf/);
 });
 
@@ -145,7 +147,8 @@ test('link ricevuto via email: entra senza Microsoft, limita la commessa e revoc
   const view = await get(eventUrl, cookie);
   assert.equal(view.code, 200);
   assert.match(view.body, /Evento fittizio/);
-  assert.doesNotMatch(view.body, /Torna alle mie commesse/);
+  assert.match(view.body, /<div class="event-link-shell">/);
+  assert.doesNotMatch(view.body, /Torna alle mie commesse|aria-label="Navigazione principale"|action="\/auth\/logout"/);
   assert.equal((await get(eventUrl + '/file/' + file, cookie)).code, 303);
   datasets.tblIdSr8eujAaVaew[0].fields['Assigned Staff'] = [other];
   assert.equal((await get(eventUrl, cookie)).code, 404);
@@ -168,14 +171,14 @@ test('link salvato in Airtable per il project manager senza assegnazione tecnica
   assert.equal((await get(eventUrl, cookie)).code, 404);
 });
 
-test('scheda senza navbar con badge per i quattro colori Airtable e fallback neutro', async t => {
+test('scheda con navigazione e badge per i quattro colori Airtable e fallback neutro', async t => {
   const { get, datasets } = await fixture(t);
   const fields = datasets.tblIdSr8eujAaVaew[0].fields;
   for (const color of ['Rosso', 'Verde', 'Blu', 'Giallo']) {
     fields.Colore = color;
     const { body, code } = await get(eventUrl);
     assert.equal(code, 200);
-    assert.doesNotMatch(body, /<nav\b/);
+    assert.match(body, /aria-label="Navigazione principale"/);
     assert.ok(body.includes('<dt>Colore flycase</dt><dd><span class="flycase" data-color="' +
       color.toLowerCase() + '">' + color + '</span>'));
   }
@@ -185,4 +188,39 @@ test('scheda senza navbar con badge per i quattro colori Airtable e fallback neu
   const { body } = await get(eventUrl);
   assert.match(body, /<span class="flycase">&lt;colore nuovo&gt;<\/span>/);
   assert.ok(!body.includes('<colore nuovo>'));
+});
+
+test('dashboard ordina le commesse e mostra solo i ruoli pubblicati del tecnico', async t => {
+  const { get, datasets } = await fixture(t);
+  const fields = datasets.Projects[0].fields;
+  fields['Start Date'] = '2099-01-03';
+  datasets.Projects.unshift(
+    { id: rec(40), fields: { 'Project Name': 'Commessa successiva', 'Assigned Staff': [technician], 'Start Date': '2099-02-01' } },
+    { id: rec(41), fields: { 'Project Name': 'Commessa privata', 'Assigned Staff': [other], 'Start Date': '2099-01-01' } }
+  );
+  datasets.tblw7fHOQXGCd0AA4[1].fields.ruolo = 'Ruolo superato';
+  datasets.tblw7fHOQXGCd0AA4[2].fields.ruolo = 'Ruolo altrui';
+  const { body, code, headers } = await get('/operations');
+  assert.equal(code, 200);
+  assert.equal(headers['Referrer-Policy'], 'same-origin');
+  assert.match(body, /Evento fittizio[\s\S]*03\/01\/2099[\s\S]*Location fittizia[\s\S]*Audio[\s\S]*Commessa successiva/);
+  assert.doesNotMatch(body, /Commessa privata|Ruolo altrui|Ruolo superato/);
+});
+
+test('la scheda Entra consente Esci e accetta il POST solo dalla stessa origine', async t => {
+  const { get, request } = await fixture(t);
+  const event = await get(eventUrl);
+  assert.equal(event.headers['Referrer-Policy'], 'same-origin');
+  assert.match(event.body, /action="\/auth\/logout" method="post"/);
+  const denied = await request('/auth/logout', true, 'POST', { origin: 'https://esterno.example' });
+  assert.equal(denied.code, 405);
+  assert.equal(denied.headers['Set-Cookie'], undefined);
+  const signedOut = await request('/auth/logout', true, 'POST', { origin });
+  assert.equal(signedOut.code, 303);
+  assert.equal(signedOut.headers.Location, '/');
+  assert.match(signedOut.headers['Set-Cookie'], /^__Host-msr_session=;.*Max-Age=0$/);
+  const anonymous = await get(eventUrl, false);
+  assert.equal(anonymous.code, 401);
+  assert.ok(anonymous.body.includes('/auth/login?next=' + encodeURIComponent(eventUrl)));
+  assert.doesNotMatch(anonymous.body, /Evento fittizio|Pianta squadra/);
 });
