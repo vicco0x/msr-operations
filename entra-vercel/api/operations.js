@@ -1,7 +1,7 @@
 import { X509Certificate, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import * as oidc from 'openid-client';
 import { EncryptJWT, jwtDecrypt, importPKCS8 } from 'jose';
-import { assignedTo, downloadUrl, escapeHtml as html, fetchEvent, hasEventAccess, loadEventDetails, renderEventBody } from '../lib/event-details.js';
+import { assignedTo, downloadUrl, escapeHtml as html, fetchEvent, hasEventAccess, loadEventDetails, renderEventBody, renderProjectList } from '../lib/event-details.js';
 import { operationsPage } from '../lib/operations-layout.js';
 
 const origin = 'https://msr-operations-entra.vercel.app';
@@ -10,7 +10,7 @@ const base = 'https://api.airtable.com/v0/appYzEN4yJpYopKBe/';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const eventPath = /^\/operations\/event\/(rec[a-zA-Z0-9]{14})$/;
 const filePath = /^\/operations\/event\/(rec[a-zA-Z0-9]{14})\/file\/(att[a-zA-Z0-9]{14})$/;
-const projectFields = ['Project Name', 'Assigned Staff'];
+const projectFields = ['Project Name', 'Assigned Staff', 'Start Date', 'End Date', 'Venue Name', 'Città'];
 const cookie = (name, value, age) => name + '=' + value + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + age;
 const transaction = '__Host-msr_login';
 const session = '__Host-msr_session';
@@ -173,7 +173,7 @@ export default async function handler(req, res) {
         return url ? redirect(res, url) : page(res, 404, 'File non disponibile');
       }
       const details = await loadEventDetails(airtable, project, claims.staff, role);
-      return page(res, 200, project.fields['Project Name'] || 'Commessa', renderEventBody(project, details, false), { event: project.fields });
+      return page(res, 200, project.fields['Project Name'] || 'Commessa', renderEventBody(project, details, false), { workspace: "event-link", event: project.fields });
     } catch {
       return page(res, 503, 'Scheda temporaneamente non disponibile');
     }
@@ -240,25 +240,26 @@ export default async function handler(req, res) {
     if (path !== '/' && path !== '/operations' && !match) return page(res, 404, 'Pagina non disponibile');
     const login = '/auth/login?next=' + encodeURIComponent(safeReturn(file ? '/operations/event/' + file[1] : path));
     const identity = await unseal(session);
-    if (!identity) return page(res, 401, 'Accedi a Operations', '<p><a href="' + html(login) + '">Accedi con Microsoft</a></p>');
+    if (!identity) return page(res, 401, 'Accedi a Operations', '', { login });
     if (identity.tid !== tenant || await findStaff(identity.tid, identity.oid) !== identity.staff) {
       res.setHeader('Set-Cookie', cookie(session, '', 0));
       return page(res, 403, 'Accesso Operations non attivo');
     }
+    res.setHeader('Referrer-Policy', 'same-origin');
     if (match) {
       const project = await fetchEvent(airtable, match[1], Boolean(file));
-      if (!assignedTo(project, identity.staff)) return page(res, 404, 'Commessa non disponibile');
+      if (!assignedTo(project, identity.staff)) return page(res, 404, 'Commessa non disponibile',
+        '<a class="action" href="/operations">Torna alle mie commesse</a>', { workspace: 'event' });
       if (file) {
         const url = downloadUrl(project, file[2]);
         return url ? redirect(res, url) : page(res, 404, 'File non disponibile');
       }
       const details = await loadEventDetails(airtable, project, identity.staff);
-      return page(res, 200, project.fields['Project Name'] || 'Commessa', renderEventBody(project, details), { event: project.fields });
+      return page(res, 200, project.fields['Project Name'] || 'Commessa', renderEventBody(project, details), { workspace: 'event', event: project.fields });
     }
     const projects = await projectsFor(identity.staff);
-    return page(res, 200, 'Le mie commesse', (projects.length ? '<ul>' +
-      projects.map(project => '<li><a href="/operations/event/' + html(project.id) + '">' + html(project.fields['Project Name']) + '</a></li>').join('') + '</ul>' :
-      '<p>Nessuna commessa assegnata.</p>') + '<form action="/auth/logout" method="post"><button>Esci</button></form>');
+    const projectList = await renderProjectList(airtable, projects, identity.staff);
+    return page(res, 200, 'Le mie commesse', projectList, { workspace: 'projects' });
   } catch {
     return page(res, 503, 'Operations temporaneamente non disponibile');
   }
