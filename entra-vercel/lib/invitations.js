@@ -3,6 +3,12 @@ export const recordIdPattern = /^rec[a-zA-Z0-9]{14}$/;
 
 export function ledger(db) {
   return {
+    async check() {
+      await db.query('SELECT staff_id,email,status,guest_oid,retry_at,invited_at,synced_at FROM staff_invitations LIMIT 0');
+      const result = await db.query(
+        "SELECT has_table_privilege('staff_invitations','INSERT') AND has_table_privilege('staff_invitations','UPDATE') AS allowed");
+      if (result.rows[0]?.allowed !== true) throw new Error('Invitation role grants missing');
+    },
     async reserve(id, email) {
       const insert = await db.query(
         "INSERT INTO staff_invitations (staff_id,email,status) VALUES ($1,$2,'pending') ON CONFLICT DO NOTHING RETURNING staff_id",
@@ -36,10 +42,10 @@ export function ledger(db) {
           ORDER BY retry_at, staff_id LIMIT $1`, [limit]);
       return rows.map(row => row.staff_id);
     },
-    async synced(id) {
+    async synced(id, guest) {
       await db.query(
-        "UPDATE staff_invitations SET synced_at=CURRENT_TIMESTAMP,retry_at=NULL WHERE staff_id=$1 AND status='invited'",
-        [id]);
+        "UPDATE staff_invitations SET synced_at=CURRENT_TIMESTAMP,retry_at=NULL WHERE staff_id=$1 AND guest_oid=$2 AND status='invited' AND synced_at IS NULL",
+        [id, guest]);
     },
     async defer(id) {
       await db.query(
@@ -55,7 +61,7 @@ export function ledger(db) {
 }
 
 function eligible(fields = {}) {
-  return fields.Active === true && fields['Employment Type'] === 'Freelance';
+  return fields.Active === true && !fields['Rimosso da Entra'] && fields['Employment Type'] === 'Freelance';
 }
 
 function emailFor(fields) {
@@ -64,16 +70,19 @@ function emailFor(fields) {
 
 export function inviteFreelancer({ staff, graph, journal, tenant }) {
   return async id => {
-    if (!recordIdPattern.test(id)) return { status: 'invalid_record' };
+    if (typeof id !== 'string' || !recordIdPattern.test(id)) return { status: 'invalid_record' };
     const fields = await staff.read(id);
     if (!fields || !eligible(fields)) return { status: 'not_eligible' };
     if (fields.entra_oid || fields.entra_tid) {
-      const complete = uuid.test(fields.entra_oid ?? '') && fields.entra_tid === tenant;
-      return { status: complete ? 'already_linked' : 'identity_conflict' };
+      if (!uuid.test(fields.entra_oid ?? '') || fields.entra_tid !== tenant) {
+        return { status: 'identity_conflict' };
+      }
+      await journal.synced(id, fields.entra_oid);
+      return { status: 'already_linked' };
     }
 
     const email = emailFor(fields);
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: 'invalid_email' };
+    if (email.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) return { status: 'invalid_email' };
 
     const row = await journal.reserve(id, email);
     if (row.status !== 'reserved' && row.status !== 'invited') {
@@ -103,14 +112,18 @@ export function inviteFreelancer({ staff, graph, journal, tenant }) {
     const current = await staff.read(id);
     if (!current || !eligible(current) || emailFor(current) !== email ||
         (current.entra_oid && current.entra_oid !== invite.guest_oid) ||
-        (current.entra_tid && current.entra_tid !== tenant)) return { status: 'identity_conflict' };
+        (current.entra_tid && current.entra_tid !== tenant) ||
+        await staff.identityInUse(id, invite.guest_oid)) {
+      await journal.park(id);
+      return { status: 'identity_conflict' };
+    }
     try {
       await staff.link(id, { entra_tid: tenant, entra_oid: invite.guest_oid, 'Invitato il': new Date(invite.invited_at).toISOString() });
     } catch {
       await journal.defer(id);
       return { status: 'sync_pending' };
     }
-    await journal.synced(id);
+    await journal.synced(id, invite.guest_oid);
     return { status: 'invited' };
   };
 }

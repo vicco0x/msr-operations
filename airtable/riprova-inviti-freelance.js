@@ -1,10 +1,11 @@
-// Scheduled trigger: hourly. Configure hookUrl and the secret hookSecret.
-const { hookUrl } = input.config();
-const response = await fetch(hookUrl, {
+const hookSecret = input.secret('hookSecret');
+if (!hookSecret) throw new Error("Configura il segreto di produzione per gli inviti MSR.");
+const response = await fetch("https://msr-operations-entra.vercel.app/hooks/invita", {
     method: "POST",
+    redirect: "error",
     headers: {
         "Content-Type": "application/json",
-        "X-Hook-Secret": input.secret.hookSecret
+        "X-Hook-Secret": hookSecret
     },
     body: JSON.stringify({ action: "retry_due" })
 });
@@ -13,4 +14,6 @@ if (!response.ok || status !== "completed") {
     throw new Error("Ripresa inviti: " + status);
 }
 output.set("esiti", results);
-if (results.service_unavailable) throw new Error("Alcuni inviti non sono stati elaborati.");
+if (["service_unavailable", "review", "identity_conflict", "conflict", "invalid_email", "pending"].some(key => results[key])) {
+    throw new Error("Controlla gli inviti sospesi nel registro.");
+}
