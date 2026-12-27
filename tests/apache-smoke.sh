@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-archive=${1:?Indicare lo ZIP verificato}
+site=${1:?Indicare la directory verificata}
 stage=$(mktemp -d)
 container=msr-apache-smoke-$$
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true; python3 -c "import shutil,sys;shutil.rmtree(sys.argv[1])" "$stage"' EXIT
-python3 scripts/verify.py "$archive"
-python3 -m zipfile -e "$archive" "$stage"
+python3 scripts/verify.py verify "$site"
+cp -R "$site/operations" "$stage/"
 docker build -q -t msr-rc-apache - <tests/Dockerfile
 cat >"$stage/site.conf" <<'APACHE'
 <Directory /var/www/html>
@@ -45,4 +45,4 @@ done
 [[ $(status /operations/private/config.php) == 403 ]]
 [[ $(status /operations/private/vendor/autoload.php) == 403 ]]
 [[ $(status /operations/manifest.webmanifest) == 200 ]]
-echo 'Apache ZIP smoke OK: slash, dashboard, event, private deny and manifest'
+echo 'Apache runtime smoke OK: slash, dashboard, event, private deny and manifest'

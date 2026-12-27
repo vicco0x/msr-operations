@@ -1,6 +1,6 @@
 <?php
 // Included only in the disposable test container with HTTP adapters replaced.
-require 'aruba/test.php';
+require 'tests/integration/test.php';
 function records($table,$filter,$fields,$write=false){
     global $id,$active,$linked,$mode,$calls;
     if(str_starts_with($filter,'AND(')){
@@ -74,7 +74,7 @@ echo "Simulated Graph POST once, Airtable read/write recovery, conflicts, ambigu
 $jobs=[];
 $raceId='rec'.bin2hex(random_bytes(7));
 foreach(range(1,5) as $worker){
-    $proc=proc_open([PHP_BINARY,'aruba/invite-race.php',$raceId],
+    $proc=proc_open([PHP_BINARY,'tests/integration/invite-race.php',$raceId],
         [['pipe','r'],['pipe','w'],STDERR],$pipes);
     expect(is_resource($proc));
     $jobs[]=[$proc,$pipes];

@@ -6,4 +6,4 @@
 - Manifest installabile, viste responsive e leggibili con testo ingrandito.
 - Separazione Entra login e inviti, verifica per richiesta, download autorizzati.
 - Registro MySQL con deduplicazione, retry e storico degli esiti.
-- Build ZIP, checksum, controlli CI e documentazione per handover IT.
+- Build della cartella del sito, checksum, controlli CI e documentazione per handover IT.

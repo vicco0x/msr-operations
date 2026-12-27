@@ -11,8 +11,9 @@ ln -s /src/operations/private/vendor operations/private/vendor
 sed -i 's/function streamAttachment(/function unusedStreamAttachment(/;s/function request(/function unusedRequest(/;s/function exchange(/function unusedExchange(/' operations/private/core.php
 echo "<?php return ['origin'=>'https://example.invalid','hook_secret'=>str_repeat('x',32)]+require __DIR__.'/config.sample.php';" >operations/private/config.php
 sed -i 's/function graphAccess(/function unusedGraphAccess(/' operations/private/invites.php
-ln -s /src/aruba aruba
+mkdir -p tests
+ln -s /src/tests/integration tests/integration
 sed -i "s/function records(/function unusedRecords(/" operations/private/core.php
-php aruba/invite-test.php
+php tests/integration/invite-test.php
 sed -i "s/function unusedRecords(/function records(/" operations/private/core.php
-exec php -S 0.0.0.0:8000 /src/aruba/fixture.php
+exec php -S 0.0.0.0:8000 /src/tests/integration/fixture.php

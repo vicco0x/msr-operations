@@ -1,5 +1,4 @@
 """Gitleaks with redacted output. Historic findings are tracked separately."""
-import hashlib
 import json
 import subprocess
 import tempfile
@@ -37,19 +36,6 @@ with tempfile.TemporaryDirectory() as staging:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(current.read_bytes())
     findings = scan("dir", Path(staging))
-known_current = set()
-for line in Path("tools/known-gitleaks-current.tsv").read_text().splitlines():
-    name, number, digest = line.split("\t")
-    known_current.add((name, int(number), digest))
-
-def accepted_fixture(finding):
-    path, line = finding["File"], finding["StartLine"]
-    if path != "entra-vercel/test/event-notifications.test.js" or finding["RuleID"] != "generic-api-key":
-        return False
-    fixture = Path(path).read_bytes().splitlines()
-    return (path, line, hashlib.sha256(fixture[line - 1]).hexdigest()) in known_current
-
-findings = [finding for finding in findings if not accepted_fixture(finding)]
 history = scan("git", root, "--log-opts=--all")
 known = set(Path("tools/known-gitleaks.txt").read_text().splitlines())
 for finding in history:

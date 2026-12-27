@@ -18,7 +18,7 @@ flowchart LR
 flowchart LR
   Branch["Branch o PR"] --> CI["GitHub Actions · controlli e fixture"]
   CI --> Build["Build isolata dal lockfile"]
-  Build --> Verify["ZIP versionato, SHA-256, smoke Apache"]
+  Build --> Verify["Cartella del sito, SHA-256, smoke Apache"]
   Verify --> Review["Approvazione della RC"]
   Review --> IT["Pipeline DevOps dell’IT"]
   IT --> Aruba["Upload Aruba e collaudo"]

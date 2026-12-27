@@ -1,70 +1,78 @@
-# MSR Operations
+<p align="center">
+  <img src="docs/assets/msr-operations.svg" alt="Milano Show Rent" width="270" />
+</p>
 
-La release candidate Aruba usa PHP 8.5 e MySQL 8.0. Il collaudo Vercel resta in `entra-vercel/`. Matteo gestisce l’infrastruttura e la pubblicazione. Lo sviluppatore prepara codice, test e pacchetto ZIP.
+<h1 align="center">MSR Operations</h1>
 
-- [Consegna IT](HANDOVER-IT.md) · [Checklist](GO-LIVE-CHECKLIST.md) · [Deploy](DEPLOYMENT.md) · [Rollback](ROLLBACK.md)
-- [Architettura e pipeline](ARCHITECTURE.md) · [Configurazione](CONFIGURATION.md) · [Database](DATABASE.md)
-- [Entra](ENTRA.md) · [Airtable](AIRTABLE.md) · [Sicurezza](SECURITY.md) · [Test](TESTING.md) · [Changelog](CHANGELOG.md)
+<p align="center">
+  <strong>Le commesse di Milano Show Rent, sul telefono di chi lavora sul campo.</strong><br />
+  Accedi con Microsoft e consulta turni, luoghi, compiti e documenti di squadra.
+</p>
 
-## Directory
+<p align="center">
+  <img src="https://img.shields.io/badge/PHP-8.5-777BB4?style=for-the-badge&amp;logo=php&amp;logoColor=white" alt="PHP 8.5" />
+  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&amp;logo=mysql&amp;logoColor=white" alt="MySQL 8.0" />
+  <img src="https://img.shields.io/badge/Microsoft-Entra_ID-224f91?style=for-the-badge" alt="Microsoft Entra ID" />
+</p>
+
+<p align="center">
+  <a href="#avvio-locale">Avvio locale</a> ·
+  <a href="docs/ARCHITECTURE.md">Architettura</a> ·
+  <a href="docs/DEPLOYMENT.md">Deploy</a> ·
+  <a href="docs/HANDOVER-IT.md">Istruzioni IT</a>
+</p>
+
+## Cosa puoi fare
+
+| Funzione | Nell’app |
+| --- | --- |
+| Commesse | Vedi le commesse a cui sei assegnato dopo l’accesso Microsoft |
+| Turni | Consulta orari, mansioni, mezzi e alloggi |
+| Luoghi | Apri la mappa dell’evento o dell’alloggio |
+| Documenti | Scarica gli allegati autorizzati |
+| Collegamenti | Apri una commessa dal link ricevuto per email |
+
+L’app è pensata per smartphone e desktop. Le informazioni operative sono disponibili anche con JavaScript disattivato. Gli accessi alle commesse e ai documenti vengono ricontrollati dal server.
+
+## Avvio locale
+
+Servono Docker, Python 3, Node 22 e Chrome. Il collaudo usa un database temporaneo e dati dimostrativi.
+
+```bash
+bash scripts/check.sh
+bash tests/run.sh
+```
+
+Puoi costruire la cartella del sito e provarla su Apache in locale.
+
+```bash
+bash scripts/build.sh dist/site
+bash tests/apache-smoke.sh dist/site
+```
+
+## Come funziona
+
+```mermaid
+flowchart LR
+  Crew[Tecnici e responsabili] --> PWA["MSR Operations · PHP 8.5"]
+  PWA <-->|Identità| Entra[Microsoft Entra]
+  PWA <-->|Commesse e assegnazioni| Data[Airtable]
+  PWA -->|Registro inviti| DB[(MySQL)]
+```
+
+## Repository
 
 | Percorso | Contenuto |
-|---|---|
-| `operations/` | Sorgente PHP, CSS, JS, manifest, icona e regole Apache |
-| `operations/private/` | Rendering, integrazioni, configurazione di esempio e lockfile Composer |
-| `entra-vercel/` | Applicazione Vercel di collaudo |
-| `airtable/` e `airtable/aruba/` | Automazioni esistenti e varianti per il dominio definitivo |
-| `database/` e `aruba/install.sql` | Installazione, migrazioni additive e verifica MySQL |
-| `aruba/` e `tests/` | Fixture, prove browser e MySQL, test Apache |
-| `scripts/`, `tools/`, `.github/workflows/` | Build, controlli, dipendenze di sviluppo e pipeline |
-| `dist/` | Risultati locali ignorati da Git |
+| --- | --- |
+| [docs/](docs/) | Configurazione, deploy e manutenzione |
+| [operations/](operations/) | Sito e backend PHP |
+| [database/](database/) | Schema MySQL dedicato alla PWA |
+| [tests/](tests/) | Collaudo locale con risposte simulate |
+| [scripts/](scripts/) | Controlli e preparazione della cartella del sito |
+| [.github/workflows/](.github/workflows/) | Verifiche, build e consegna al runner IT |
 
-## Rami
+## Deploy su Aruba
 
-`main` è il ramo stabile e alimenta il collaudo Vercel attualmente in servizio. `develop` è il ramo di integrazione già presente sul remoto. Prima di integrarlo verificare il suo storico e i deployment preview. Aprire `feature/*` e `fix/*` da develop allineato, `release/*` per la stabilizzazione e `hotfix/*` dal riferimento stabile. Usare revisioni e controlli CI prima dei merge. Le vecchie linee di lavoro restano disponibili. Il pacchetto PHP viene prodotto da un riferimento approvato e pubblicato su Aruba solo dalla catena DevOps IT.
+GitHub Actions prepara la cartella `operations/` con le dipendenze PHP e verifica i file prima della consegna. L’IT gestisce il caricamento su Aruba, la configurazione privata e il rollback. Il deploy automatico ha un workflow dedicato. [Integrazione con la catena DevOps](docs/DEPLOYMENT.md)
 
-## Versione Vercel e storico
-
-# MSR Operations
-
-Applicazione operativa di Milano Show Rent. La PWA mostra le commesse e i file squadra secondo i permessi registrati in Airtable.
-
-## Produzione
-
-- Progetto Vercel: `msr-operations-production`.
-- Dominio usato nelle mail: [msr-operations-entra.vercel.app](https://msr-operations-entra.vercel.app).
-- Callback Entra: `https://msr-operations-entra.vercel.app/auth/callback`.
-- Deploy: integrazione GitHub nativa di Vercel, branch `main`, directory radice `entra-vercel`.
-
-I file dell’app sono in [entra-vercel/](entra-vercel/). Gli script delle automazioni sono in [airtable/](airtable/). Configurare le variabili e i segreti sul progetto di produzione Vercel.
-
-## Sviluppo
-
-Usare Node.js 22.x.
-
-```sh
-cd entra-vercel
-npm ci
-npm test
-```
-
-Per verificare un deploy, controllare su Vercel il commit e lo stato `Ready`. Dal dominio di produzione, la rotta `/auth/login` deve reindirizzare a Microsoft e ogni scheda e ogni file devono richiedere una sessione Entra. Per il collaudo completo usare un utente reale autorizzato nel tenant MSR e associato a Staff.
-
-## Passaggio in produzione
-
-1. Prima di pubblicare, verificare gli account di chi deve aprire le commesse. Staff richiede Active, un solo record con la coppia entra_tid e entra_oid del tenant MSR e la casella Rimosso da Entra deselezionata. I collegamenti Assigned Staff e Project Manager stabiliscono le commesse visibili. Anche i link storici richiedono Entra. Gli interni vanno collegati dall’IT. Il trigger B2B riguarda solo i freelance.
-2. Far applicare all’IT [invitations.sql](entra-vercel/invitations.sql) in un database PostgreSQL aziendale dedicato. Usare un ruolo applicativo con CONNECT, USAGE sullo schema e SELECT, INSERT, UPDATE su staff_invitations. Rendere lo schema visibile nel search_path del ruolo. Verificare backup, ripristino e connettività da Vercel. Il registro contiene email, ID e stato degli inviti.
-3. In Vercel Production configurare come sensibili INVITE_DATABASE_URL (URL PostgreSQL con utente e password codificati, TLS con verifica del server, eventuale sslmode=verify-full), INVITE_DATABASE_CA se l’IT usa una CA privata e INVITE_AIRTABLE_TOKEN (lettura e scrittura record limitate alla base MSR, account con permessi minimi su Staff). AIRTABLE_READ_TOKEN rimane dedicato alla consultazione. Controllare INVITE_CLIENT_ID, INVITE_CERTIFICATE, INVITE_PRIVATE_KEY e INVITE_HOOK_SECRET. Quest’ultimo corrisponde a hookSecret nelle due azioni Airtable. Mantenere INVITES_ENABLED=false.
-4. Dopo la conferma IT sul certificato di MSR Invites e sul consenso applicativo User.Invite.All, verificare i test e pubblicare da main con inviti spenti. Controllare il commit servito dal dominio. Provare accesso, cambio account, scheda, file, revoca e uscita con utenti autorizzati. Verificare HTTP 401 senza login e 404 per una commessa non assegnata.
-5. Con il segreto di produzione in una variabile protetta, eseguire il controllo seguente da entra-vercel. Il comando usa solo l’azione check. Richiedere checked, enabled false e tre esiti positivi.
-
-```sh
-node scripts/check-invites.mjs
-```
-
-6. Il controllo verifica la lettura di Staff, lo schema e i permessi SQL e l’emissione del token Microsoft. Per confermare anche il permesso Graph e la scrittura Airtable serve un invito reale concordato. Una volta autorizzato, impostare INVITES_ENABLED=true e ridistribuire. Tenere spenti i trigger durante il primo test puntuale. Verificare un solo invito, salvataggio degli ID e della data, esito already_linked alla ripetizione e ritorno a Operations. Attivare poi il trigger e il recupero orario. Verificare separatamente i record che soddisfacevano già le condizioni.
-7. Applicare la bozza Outlook dopo il passaggio a Entra. Per invii sovrapposti o rimasti Riservato, verificare in Posta inviata prima di qualsiasi recupero. Il report mensile prepara i dati per l’IT. Concordare il destinatario aziendale e aggiungere l’invio condizionato a shouldSend prima di attivarlo.
-
-## Arresto e ripristino
-
-Spegnere in Airtable invito e recupero orario, ripristinare INVITES_ENABLED=false e ridistribuire. Conservare il registro. Esaminare pending e review con l’IT prima di riprovare. Per sync_pending il recupero ripete solo il collegamento. Se serve ripristinare la UI, mantenere il controllo Entra su tutte le commesse anche nelle versioni di ripristino. Verificare le vecchie URL di deployment con l’IT prima dell’apertura generale.
+[Configurazione](docs/CONFIGURATION.md) · [Microsoft Entra](docs/ENTRA.md) · [Database](docs/DATABASE.md) · [Test](docs/TESTING.md) · [Checklist](docs/GO-LIVE-CHECKLIST.md)

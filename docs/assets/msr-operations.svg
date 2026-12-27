@@ -1,5 +1,5 @@
-// White reverse version of the horizontal vector artwork from MSR_Logo.pdf.
-const horizontalLogo = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="130pt" height="50pt" viewBox="0 0 130 50">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="130pt" height="50pt" viewBox="0 0 130 50">
+<rect width="130" height="50" rx="5" fill="#171a21"/>
 <defs>
 <g>
 <g id="glyph-0-0">
@@ -64,6 +64,4 @@ const horizontalLogo = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="htt
 <use xlink:href="#glyph-0-4" x="101.797707" y="47.7178"/>
 <use xlink:href="#glyph-0-12" x="109.658868" y="47.7178"/>
 </g>
-</svg>`;
-
-export const brandMark = "data:image/svg+xml," + encodeURIComponent(horizontalLogo);
+</svg>

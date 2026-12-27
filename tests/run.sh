@@ -14,15 +14,15 @@ cleanup(){
 }
 trap cleanup EXIT
 docker build -t "$image" - <tests/Dockerfile
-npm ci --prefix aruba --ignore-scripts --no-audit --no-fund
+npm ci --prefix tests/integration --ignore-scripts --no-audit --no-fund
 test -f operations/private/vendor/autoload.php || { echo 'Run bash scripts/check.sh first'; exit 1; }
-mkdir -p "$tmp/operations/private" "$tmp/aruba"
+mkdir -p "$tmp/operations/private" "$tmp/tests/integration"
 cp -R operations/private/vendor "$tmp/operations/private/"
 for file in operations/private/*.php; do
   [[ "$file" == operations/private/config.php ]] || cp "$file" "$tmp/operations/private/"
 done
 cp operations/index.php operations/style.css operations/ui.js operations/icon.svg operations/manifest.webmanifest "$tmp/operations"
-cp aruba/*.php aruba/local.sh "$tmp/aruba/"
+cp tests/integration/*.php tests/integration/local.sh "$tmp/tests/integration/"
 cp tests/unit.php "$tmp/"
 docker run --rm --network none -v "$tmp:/src:ro" -w /src "$image" php unit.php
 docker network create "$net" >/dev/null
@@ -32,11 +32,11 @@ for i in {1..90}; do
   if echo 'SELECT 1' | sql >/dev/null 2>&1; then break; fi
   sleep 1
 done
-sql <aruba/install.sql
-sql <aruba/install.sql
+sql <database/install.sql
+sql <database/install.sql
 sql <database/migrations/002_invite_events.sql
 sql <database/verify.sql >/dev/null
-docker run --rm -d --name "$web" --network "$net" -p 127.0.0.1::8000 -v "$tmp:/src:ro" "$image" sh /src/aruba/local.sh >/dev/null
+docker run --rm -d --name "$web" --network "$net" -p 127.0.0.1::8000 -v "$tmp:/src:ro" "$image" sh /src/tests/integration/local.sh >/dev/null
 port=$(docker port "$web" 8000/tcp | cut -d: -f2)
 export BASE_URL="http://127.0.0.1:$port/operations"
 for i in {1..45}; do
@@ -44,4 +44,4 @@ for i in {1..45}; do
   sleep 1
 done
 docker logs "$web" 2>&1 | grep -E 'OK|passed|simulated|Fatal error' || true
-node aruba/browser.cjs
+node tests/integration/browser.cjs

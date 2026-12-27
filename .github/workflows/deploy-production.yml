@@ -1,0 +1,44 @@
+name: Deploy Operations
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - operations/**
+      - scripts/**
+      - tests/**
+      - tools/**
+      - .github/workflows/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msr-operations-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && vars.MSR_DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/operations-ci.yml
+
+  deploy:
+    needs: prepare
+    environment: production
+    runs-on: [self-hosted, msr-deploy]
+    timeout-minutes: 15
+    steps:
+      - name: Create staging directory
+        id: staging
+        run: echo "path=$(mktemp -d "$RUNNER_TEMP/msr-site.XXXXXX")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.prepare.outputs.artifact-name }}
+          path: ${{ steps.staging.outputs.path }}
+      - name: Verify and hand off to IT
+        env:
+          STAGED_SITE: ${{ steps.staging.outputs.path }}
+        run: |
+          cd "$STAGED_SITE"
+          sha256sum --strict --check SHA256SUMS
+          /opt/msr/bin/deploy-operations "$STAGED_SITE/operations" "$GITHUB_SHA"

@@ -5,24 +5,24 @@ Dalla radice del repository eseguire i comandi su una macchina con Docker, Pytho
 ```bash
 bash scripts/check.sh
 PREVIEW_DIR="$PWD/dist/anteprime" HTML_DIR="$PWD/dist/render" bash tests/run.sh
-bash scripts/build.sh v1.0.0-rc.1
-bash tests/apache-smoke.sh dist/msr-operations-v1.0.0-rc.1.zip
+bash scripts/build.sh dist/site
+bash tests/apache-smoke.sh dist/site
 ```
 
 | Area | Risultato locale |
 |---|---|
 | PHP 8.5, Composer da lockfile, audit, PHPStan | Superati |
-| JS, CSS, sintassi Actions, scansione Git e ZIP | Superati, con una segnalazione storica da classificare descritta in SECURITY.md |
+| JS, CSS, sintassi Actions, scansione Git e cartella del sito | Superati, con una segnalazione storica da classificare descritta in SECURITY.md |
 | Installazione MySQL 8.0, ripetizione del DDL e verifica migrazione | Superati su database temporaneo |
 | OIDC simulato, PKCE, firme e claim, scadenza, utente interno e guest | Superati |
 | Staff inattivo, assenza di assegnazioni, revoca con sessione attiva, allegati con gateway simulato, CSRF e logout | Superati |
 | Errori Airtable e Microsoft, webhook spento, retry, deduplicazione e sincronizzazione | Superati |
 | Cinque richieste simultanee | Una prenotazione autorizzata a simulare l’invio |
-| ZIP senza dipendenze di sviluppo e routing Apache | Superati incluso blocco 403 di configurazione e vendor |
+| Cartella del sito senza dipendenze di sviluppo e routing Apache | Superati incluso blocco 403 di configurazione e vendor |
 | Chrome con tastiera, touch, testo al 200%, 6 larghezze e JavaScript disattivato | Superati |
 | axe-core su accesso, elenco, scheda e accesso negato | Zero violazioni nei controlli eseguiti. Restano verifiche manuali. |
 
-Fixture Capodanno Torino, nessun accesso aziendale durante i test. Lo smoke Apache avvia l’app direttamente dallo ZIP. Valida front controller, manifest e protezione della directory privata. Il test funzionale usa risposte simulate, incluso il contenuto dell’allegato. Giudicare download e prestazioni definitive durante il collaudo sul dominio reale e su un dispositivo fisico.
+Fixture Capodanno Torino, nessun accesso aziendale durante i test. Lo smoke Apache avvia l’app direttamente dalla cartella del sito. Valida front controller, manifest e protezione della directory privata. Il test funzionale usa risposte simulate, incluso il contenuto dell’allegato. Giudicare download e prestazioni definitive durante il collaudo sul dominio reale e su un dispositivo fisico.
 
 ## Audit Impeccable 4.13.21
 
