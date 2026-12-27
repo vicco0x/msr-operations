@@ -1,0 +1,6 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+AddType application/manifest+json .webmanifest
+RewriteEngine On
+RewriteRule ^private(/|$) - [F,NC]
+RewriteRule ^(event/.*|auth/[^/]+|api/link-codes|hooks/invita|e/[^/]+|)$ index.php [END]

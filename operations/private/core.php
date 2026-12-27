@@ -7,7 +7,7 @@ const INVITE='cdb2c916-d24d-4784-92c7-a196b52447f2';
 const MS='https://login.microsoftonline.com/'.TENANT;
 const TOKEN=MS.'/oauth2/v2.0/token';
 const BASE='https://api.airtable.com/v0/appYzEN4yJpYopKBe/';
-const ROOT='/applicazione';
+const ROOT='/operations';
 function validId($id){return is_string($id)&&preg_match('/^rec[a-zA-Z0-9]{14}$/D',$id);}
 function uuid($s){return is_string($s)&&preg_match('/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di',$s);}
 function b64($s){return rtrim(strtr(base64_encode($s),'+/','-_'),'=');}
@@ -28,11 +28,17 @@ function exchange($params,$invite=false){
     $prefix=$invite?'invite':'login';
     $pem=$cfg[$prefix.'_cert'];
     $key=$cfg[$prefix.'_key'];
-    if(!openssl_x509_check_private_key($pem,$key)||openssl_x509_parse($pem)['validTo_time_t']<=time()) throw new RuntimeException();
+    $other=$cfg[($invite?'login':'invite').'_cert']??'';
+    $validity=openssl_x509_parse($pem);
+    if(!$validity||$validity['validFrom_time_t']>time()||$validity['validTo_time_t']<=time()) throw new RuntimeException();
+    if($other!==''&&openssl_x509_check_private_key($other,$key)) throw new RuntimeException();
+    if(!openssl_x509_check_private_key($pem,$key)) throw new RuntimeException();
     $header=['alg'=>'PS256','typ'=>'JWT','x5t#S256'=>b64(openssl_x509_fingerprint($pem,'sha256',true))];
     $claims=['iss'=>$app,'sub'=>$app,'aud'=>TOKEN,'nbf'=>time()-5,'exp'=>time()+180,'jti'=>bin2hex(random_bytes(20))];
     $unsigned=b64(json_encode($header)).'.'.b64(json_encode($claims));
-    $signer=PublicKeyLoader::loadPrivateKey($key)->withPadding(RSA::SIGNATURE_PSS)->withHash('sha256')->withMGFHash('sha256')->withSaltLength(32);
+    $rsa=PublicKeyLoader::loadPrivateKey($key);
+    if(!($rsa instanceof \phpseclib3\Crypt\RSA\PrivateKey)) throw new RuntimeException();
+    $signer=$rsa->withPadding(RSA::SIGNATURE_PSS)->withHash('sha256')->withMGFHash('sha256')->withSaltLength(32);
     return request(TOKEN,['Content-Type: application/x-www-form-urlencoded'],http_build_query([
         'client_id'=>$app,'client_assertion_type'=>'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
         'client_assertion'=>$unsigned.'.'.b64($signer->sign($unsigned))]+$params),'POST');
@@ -42,8 +48,8 @@ function identity($token,$nonce){
     $keys['keys']=array_values(array_filter($keys['keys'],fn($k)=>($k['kty']??'')==='RSA'&&($k['use']??'')==='sig'&&($k['alg']??'RS256')==='RS256'));
     $c=JWT::decode($token,JWK::parseKeySet($keys,'RS256'));
     if(($c->iss??null)!==MS.'/v2.0'||($c->tid??null)!==TENANT||($c->aud??null)!==LOGIN||
-       !uuid($c->oid??null)||!is_int($c->exp??null)||!is_int($c->iat??null)||$c->iat>time()+60||
-       !hash_equals($nonce,$c->nonce??'')) throw new RuntimeException();
+       !is_string($c->sub??null)||$c->sub===''||!uuid($c->oid??null)||!is_int($c->exp??null)||!is_int($c->iat??null)||$c->iat>time()+60||
+       ($c->azp??LOGIN)!==LOGIN||!is_string($c->nonce??null)||!hash_equals($nonce,$c->nonce)) throw new RuntimeException();
     return $c->oid;
 }
 // Share a rolling window across PHP workers on this host. Store timestamps only.
@@ -82,6 +88,7 @@ function records($table,$filter,$fields,$write=false){
     do {
         airtableSlot();
         $data=request($url.$offset,['Authorization: Bearer '.$token]);
+        if(!is_array($data['records']??null)) throw new RuntimeException('Invalid response');
         foreach($data['records'] as $r) $result[$r['id']]=$r['fields'];
         $offset=isset($data['offset'])?'&offset='.rawurlencode($data['offset']):'';
     } while($offset);
@@ -95,4 +102,26 @@ function person($oid){
     if(count($rows)!==1||!validId($id)||($p['Active']??false)!==true||!empty($p['Rimosso da Entra'])||
         ($p['entra_oid']??null)!==$oid||($p['entra_tid']??null)!==TENANT) return null;
     return ['id'=>$id]+$p;
+}
+
+// Only called with the HTTPS attachment URL selected by projectView.
+// Never redirect the browser to the temporary bearer URL.
+function streamAttachment($url){
+    $ch=curl_init($url);
+    $started=false;
+    curl_setopt_array($ch,[
+        CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_FOLLOWLOCATION=>false,
+        CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>120,CURLOPT_FAILONERROR=>true,
+        CURLOPT_WRITEFUNCTION=>static function($handle,$chunk) use (&$started){
+            if(curl_getinfo($handle,CURLINFO_RESPONSE_CODE)!==200) return 0;
+            $started=true;
+            echo $chunk;
+            return strlen($chunk);
+        }
+    ]);
+    if(!curl_exec($ch)||curl_getinfo($ch,CURLINFO_RESPONSE_CODE)!==200){
+        if($started){error_log('MSR download interrupted');exit;}
+        header_remove('Content-Disposition');
+        throw new RuntimeException('Download unavailable');
+    }
 }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="26" fill="#191b21"/>
+<path fill="#ac2438" d="M25 86h78v7H25z"/>
+<text x="64" y="75" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="39" font-style="italic" font-weight="bold">MSR</text>
+</svg>

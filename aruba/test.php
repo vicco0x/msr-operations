@@ -1,11 +1,12 @@
 <?php
 // Only run inside a disposable test container on the isolated Docker network.
 function expect($ok){if(!$ok) throw new Exception('Test failed');}
-require 'applicazione/private/vendor/autoload.php';
-require 'applicazione/private/core.php';
-require_once 'applicazione/private/invites.php';
+require 'operations/private/vendor/autoload.php';
+require 'operations/private/core.php';
+require_once 'operations/private/invites.php';
 $db=new PDO('mysql:host=msr-test-db;dbname=Sql1031595_2;charset=utf8mb4','root','fixture',
     [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+ensureLedger();
 $db->beginTransaction();
 $id='rec00000000000001'; $hash=hash('sha256','example@example.invalid',true);
 expect(reserve($id,$hash)['status']==='reserved');

@@ -1,0 +1,10 @@
+{
+  "name": "msr-release-checks",
+  "private": true,
+  "scripts": {
+    "lint": "node --check ../operations/ui.js && stylelint --config stylelint.json ../operations/style.css"
+  },
+  "devDependencies": {
+    "stylelint": "16.26.1"
+  }
+}

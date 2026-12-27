@@ -1,5 +1,32 @@
 # MSR Operations
 
+La release candidate Aruba usa PHP 8.5 e MySQL 8.0. Il collaudo Vercel resta in `entra-vercel/`. Matteo gestisce l’infrastruttura e la pubblicazione. Lo sviluppatore prepara codice, test e pacchetto ZIP.
+
+- [Consegna IT](HANDOVER-IT.md) · [Checklist](GO-LIVE-CHECKLIST.md) · [Deploy](DEPLOYMENT.md) · [Rollback](ROLLBACK.md)
+- [Architettura e pipeline](ARCHITECTURE.md) · [Configurazione](CONFIGURATION.md) · [Database](DATABASE.md)
+- [Entra](ENTRA.md) · [Airtable](AIRTABLE.md) · [Sicurezza](SECURITY.md) · [Test](TESTING.md) · [Changelog](CHANGELOG.md)
+
+## Directory
+
+| Percorso | Contenuto |
+|---|---|
+| `operations/` | Sorgente PHP, CSS, JS, manifest, icona e regole Apache |
+| `operations/private/` | Rendering, integrazioni, configurazione di esempio e lockfile Composer |
+| `entra-vercel/` | Applicazione Vercel di collaudo |
+| `airtable/` e `airtable/aruba/` | Automazioni esistenti e varianti per il dominio definitivo |
+| `database/` e `aruba/install.sql` | Installazione, migrazioni additive e verifica MySQL |
+| `aruba/` e `tests/` | Fixture, prove browser e MySQL, test Apache |
+| `scripts/`, `tools/`, `.github/workflows/` | Build, controlli, dipendenze di sviluppo e pipeline |
+| `dist/` | Risultati locali ignorati da Git |
+
+## Rami
+
+`main` è il ramo stabile e alimenta il collaudo Vercel attualmente in servizio. `develop` è il ramo di integrazione già presente sul remoto. Prima di integrarlo verificare il suo storico e i deployment preview. Aprire `feature/*` e `fix/*` da develop allineato, `release/*` per la stabilizzazione e `hotfix/*` dal riferimento stabile. Usare revisioni e controlli CI prima dei merge. Le vecchie linee di lavoro restano disponibili. Il pacchetto PHP viene prodotto da un riferimento approvato e pubblicato su Aruba solo dalla catena DevOps IT.
+
+## Versione Vercel e storico
+
+# MSR Operations
+
 Applicazione operativa di Milano Show Rent. La PWA mostra le commesse e i file squadra secondo i permessi registrati in Airtable.
 
 ## Produzione

@@ -84,7 +84,7 @@ function projectList($view){
         usort($groups[$i],fn($a,$b)=>(($a[0]<=>$b[0])*($i===1?-1:1))?:strnatcasecmp($a[1],$b[1]));
         $html.='<section class="project-group"><h2>'.$heading.'</h2><ul class="project-list">';
         foreach($groups[$i] as [, $title,$id,$info]){
-            $html.='<li><a class="project-link" href="'.ROOT.'/operations/event/'.h($id).'"><div><span class="project-title">'.h($title).'</span>'.$info.'</div><span class="project-arrow" aria-hidden="true">→</span></a></li>';
+            $html.='<li><a class="project-link" href="'.ROOT.'/event/'.h($id).'"><div><span class="project-title">'.h($title).'</span>'.$info.'</div><span class="project-arrow" aria-hidden="true">→</span></a></li>';
         }
         $html.='</ul></section>';
     }
@@ -117,7 +117,7 @@ function eventBody($view){
         ]).'</article>';
     }
     foreach($f['File squadra'] as $file){
-        $path=ROOT.'/operations/event/'.h($view['event']['id']).'/file/'.h($file['id']);
+        $path=ROOT.'/event/'.h($view['event']['id']).'/file/'.h($file['id']);
         $files.='<li><a href="'.$path.'"><span>'.h($file['filename']).'</span><small>Scarica ↓</small></a></li>';
     }
     $summary=detailsList(['Committente'=>$view['clients'],'Responsabile'=>$view['managers'],'Tipo'=>$f['TAG']??'',

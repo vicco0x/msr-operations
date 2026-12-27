@@ -58,7 +58,14 @@ function projectView($person,$id,$file){
         foreach($f['File squadra']??[] as $a){
             if(!preg_match('/^att[a-zA-Z0-9]{14}$/D',$a['id']??'')||
               !preg_match('~^https://([a-z0-9-]+\.)*airtableusercontent\.com/[^[:space:]]+$~Di',$a['url']??'')) continue;
-            if($file===$a['id']) go($a['url']);
+            if($file===$a['id']){
+                $name=rawurlencode(basename(str_replace(chr(92),'/',(string)($a['filename']??'file'))));
+                header("Content-Disposition: attachment; filename=download; filename*=UTF-8''".$name);
+                header('Content-Type: application/octet-stream');
+                header('Referrer-Policy: no-referrer');
+                streamAttachment($a['url']);
+                exit;
+            }
             $files[]=['id'=>$a['id'],'filename'=>$a['filename']??'File squadra'];
         }
         if($file) page(404,'File non disponibile');

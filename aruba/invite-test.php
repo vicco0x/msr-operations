@@ -1,31 +1,92 @@
 <?php
-// Test doubles loaded only inside the disposable container.
+// Included only in the disposable test container with HTTP adapters replaced.
 require 'aruba/test.php';
-require_once 'applicazione/private/invites.php';
 function records($table,$filter,$fields,$write=false){
-    global $id;
-    if(str_starts_with($filter,'AND(')) return [];
-    return [$id=>['Active'=>true,'Employment Type'=>'Freelance','Email'=>'guest@example.invalid']+($GLOBALS['linked']??[])];
+    global $id,$active,$linked,$mode,$calls;
+    if(str_starts_with($filter,'AND(')){
+        if(($mode==='duplicate'&&str_contains($filter,'{Email}'))||
+            ($mode==='duplicate_oid'&&str_contains($filter,'{entra_oid}'))) return ['other'=>[]];
+        return [];
+    }
+    if($mode==='read_failed'&&$calls) throw new RuntimeException('fixture outage');
+    return [$id=>['Active'=>$active,'Employment Type'=>'Freelance','Email'=>'guest@example.invalid']+$linked];
 }
-function graphAccess(){return 'fixture';}
+function graphAccess(){
+    if($GLOBALS['mode']==='token_error') throw new RuntimeException('fixture',403);
+    return 'fixture';
+}
 function request($url,$headers=[],$body=null,$method='GET'){
-    global $calls,$fail;
+    global $id,$calls,$mode,$linked;
     if($method==='POST'){
         $calls++;
-        expect(json_decode($body,true)['invitedUserEmailAddress']==='guest@example.invalid');
+        $payload=json_decode($body,true);
+        expect($payload['invitedUserEmailAddress']==='guest@example.invalid');
+        expect($payload['inviteRedirectUrl']==='https://example.invalid/operations/');
+        if($mode==='throttle') throw new RuntimeException('fixture',429);
+        if($mode==='ambiguous') throw new RuntimeException('fixture',503);
+        if($mode==='invalid_response') return [];
         return ['invitedUser'=>['id'=>LOGIN]];
     }
     expect($method==='PATCH');
-    if($fail) throw new RuntimeException();
-    $GLOBALS['linked']=json_decode($body,true)['fields'];
+    if($mode==='write_failed') throw new RuntimeException('fixture outage');
+    $linked=json_decode($body,true)['fields'];
+    return ['id'=>$id,'fields'=>$linked];
 }
 $cfg=['origin'=>'https://example.invalid','invite_token'=>'fixture'];
-$calls=0; $fail=true;
+$active=true;
+foreach(['write_failed','read_failed'] as $mode){
+    $calls=0; $linked=[];
+    $db->beginTransaction();
+    expect(invite($id)==='sync_pending');
+    $mode='ok';
+    expect(invite($id)==='invited');
+    expect(invite($id)==='already_linked');
+    $linked=['entra_tid'=>TENANT,'entra_oid'=>INVITE];
+    expect(invite($id)==='identity_conflict');
+    $linked=[];
+    expect(invite($id)==='identity_conflict');
+    expect($calls===1);
+    expect(queryDb('SELECT COUNT(*) FROM msr_invite_events WHERE staff_id=?',[$id])->fetchColumn()===5);
+    $db->rollBack();
+}
+foreach(['ambiguous','invalid_response','token_error','duplicate','duplicate_oid'] as $mode){
+    $calls=0;
+    $db->beginTransaction();
+    expect(invite($id)===($mode==='duplicate_oid'?'identity_conflict':'review'));
+    expect(invite($id)==='review');
+    expect($calls===(in_array($mode,['duplicate','token_error'])?0:1));
+    $db->rollBack();
+}
+$calls=0; $mode='throttle';
 $db->beginTransaction();
-expect(invite($id)==='sync_pending');
-$fail=false;
-expect(invite($id)==='invited');
-expect(invite($id)==='already_linked');
-expect($calls===1);
+$active=false;
+expect(invite($id)==='not_eligible'&&$calls===0);
+$active=true;
+for($n=1;$n<=3;$n++){
+    expect(invite($id)===($n===3?'review':'retry')&&$calls===$n);
+    if($n<3) expect(invite($id)==='retry'&&$calls===$n);
+    queryDb("UPDATE msr_invites SET retry_at=UTC_TIMESTAMP() WHERE staff_id=?",[$id]);
+}
 $db->rollBack();
-echo "Simulated Graph POST once, Airtable write recovered OK\n";
+echo "Simulated Graph POST once, Airtable read/write recovery, conflicts, ambiguous outcomes and retry budget OK\n";
+
+// Start independent CLI workers with separate connections and release the barrier together.
+$jobs=[];
+$raceId='rec'.bin2hex(random_bytes(7));
+foreach(range(1,5) as $worker){
+    $proc=proc_open([PHP_BINARY,'aruba/invite-race.php',$raceId],
+        [['pipe','r'],['pipe','w'],STDERR],$pipes);
+    expect(is_resource($proc));
+    $jobs[]=[$proc,$pipes];
+}
+foreach($jobs as [$proc,$pipes]) expect(fgets($pipes[1])==="ready\n");
+foreach($jobs as [$proc,$pipes]) fclose($pipes[0]);
+$winners=0;
+foreach($jobs as [$proc,$pipes]){
+    $status=trim(stream_get_contents($pipes[1]));
+    fclose($pipes[1]);
+    expect(proc_close($proc)===0&&in_array($status,['reserved','pending'],true));
+    if($status==='reserved') ++$winners;
+}
+expect($winners===1);
+echo "MySQL concurrency: 5 simultaneous claims, 1 sender OK\n";
