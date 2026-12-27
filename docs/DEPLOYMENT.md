@@ -19,10 +19,6 @@ bash scripts/build.sh dist/site
 bash tests/apache-smoke.sh dist/site
 ```
 
-## Transizione da Vercel
-
-Il deployment Vercel esistente usa `entra-vercel/` su `main`. Prima di integrare il ramo PHP in `main`, mantenere quel deployment puntato a un riferimento legacy oppure disattivarne i nuovi build Git. Il ramo storico `release/v1.0.0-rc.1` contiene la versione precedente. I link e il callback Vercel servono ancora durante la transizione.
-
 ## Pubblicazione gestita dall’IT
 
 1. Pubblicare il contenuto della cartella `operations/` nella directory omonima su Aruba, compresi i file `.htaccess`. L’hosting richiede PHP 8.5, cURL, OpenSSL, PDO MySQL, HTTPS, mod_rewrite e AllowOverride per le direttive incluse.

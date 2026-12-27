@@ -1,9 +1,9 @@
 name: Operations PWA
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, dev]
   push:
-    branches: [main, develop, 'feature/**', 'fix/**', 'release/**', 'hotfix/**']
+    branches: [main, dev]
   workflow_dispatch:
   workflow_call:
     outputs:

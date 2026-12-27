@@ -1,6 +1,6 @@
 # Microsoft Entra
 
-Nel tenant MSR `8a13ee82-2e25-4f16-aa6f-af4eac8a1125`, registrare il callback Web `https://milanoshowrent.it/operations/auth/callback` sull’app MSR Operations – Collaudo, client `dacc6359-3b63-4d6d-9425-e0edca926646`. Conservare il callback Vercel già registrato. Il login usa Authorization Code con PKCE, state e nonce. La firma viene verificata con le chiavi del tenant. L’app controlla issuer, audience, tenant e Object ID. Registrare gli Object ID del tenant MSR anche per i guest.
+Nel tenant MSR `8a13ee82-2e25-4f16-aa6f-af4eac8a1125`, registrare il callback Web `https://milanoshowrent.it/operations/auth/callback` sull’app MSR Operations – Collaudo, client `dacc6359-3b63-4d6d-9425-e0edca926646`. Il login usa Authorization Code con PKCE, state e nonce. La firma viene verificata con le chiavi del tenant. L’app controlla issuer, audience, tenant e Object ID. Registrare gli Object ID del tenant MSR anche per i guest.
 
 MSR Invites usa il client `cdb2c916-d24d-4784-92c7-a196b52447f2` con `User.Invite.All` Application e consenso IT. Le applicazioni usano certificati distinti e autenticazione tramite chiave privata.
 

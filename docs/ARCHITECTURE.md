@@ -11,7 +11,6 @@ flowchart LR
   PHP <-->|Prenotazioni ed esiti| MySQL["MySQL 8.0 · schema dedicato"]
   PHP -->|Certificato inviti separato| Graph["Microsoft Graph"]
   Graph -->|Invito B2B| Personale
-  Vercel["Collaudo Vercel"] -->|Callback separato| Entra
 ```
 
 ```mermaid
@@ -25,4 +24,4 @@ flowchart LR
   Aruba --> Rollback["Ripristino IT se necessario"]
 ```
 
-Sviluppo con fixture locali e MySQL temporaneo. Collaudo esistente su Vercel. Produzione PHP autonoma su Aruba con configurazione privata. La sessione associa Tenant ID e Object ID. Ogni richiesta protetta rilegge l’identità e l’assegnazione; il download passa per PHP. Il manifest consente l’installazione dove supportata. Un service worker per dati riservati non è previsto.
+Sviluppo con fixture locali e MySQL temporaneo. Produzione PHP autonoma su Aruba con configurazione privata. La sessione associa Tenant ID e Object ID. Ogni richiesta protetta rilegge l’identità e l’assegnazione; il download passa per PHP. Il manifest consente l’installazione dove supportata. Un service worker per dati riservati non è previsto.

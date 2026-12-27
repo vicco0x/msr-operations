@@ -71,6 +71,10 @@ flowchart LR
 | [scripts/](scripts/) | Controlli e preparazione della cartella del sito |
 | [.github/workflows/](.github/workflows/) | Verifiche, build e consegna al runner IT |
 
+## Branch
+
+`dev` raccoglie le modifiche in collaudo. Aprire una pull request da `dev` verso `main` per integrare il codice approvato. Le build girano su entrambi i branch e il workflow di deploy usa `main`.
+
 ## Deploy su Aruba
 
 GitHub Actions prepara la cartella `operations/` con le dipendenze PHP e verifica i file prima della consegna. L’IT gestisce il caricamento su Aruba, la configurazione privata e il rollback. Il deploy automatico ha un workflow dedicato. [Integrazione con la catena DevOps](docs/DEPLOYMENT.md)
