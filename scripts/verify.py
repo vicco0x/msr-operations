@@ -8,7 +8,7 @@ import sys
 
 PUBLIC = {'.htaccess','index.php','ui.js','style.css','manifest.webmanifest','icon.svg'}
 PRIVATE = {'.htaccess','config.sample.php','core.php','invites.php','login.php',
-           'projects.php','view.php','workspace.php'}
+           'projects.php','view.php','workspace.php','availability.php'}
 REQUIRED = {'operations/'+f for f in PUBLIC} | {'operations/private/'+f for f in PRIVATE}
 VENDOR = 'operations/private/vendor/'
 AUTOLOAD = VENDOR+'autoload.php'

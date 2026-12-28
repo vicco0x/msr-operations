@@ -30,6 +30,7 @@
 | Turni | Consulta orari, mansioni, mezzi e alloggi |
 | Luoghi | Apri la mappa dell’evento o dell’alloggio |
 | Documenti | Scarica gli allegati autorizzati |
+| Richieste freelance | Conferma la disponibilità per una commessa prima dell’invito Microsoft |
 | Collegamenti | Apri una commessa dal link ricevuto per email |
 
 L’app è pensata per smartphone e desktop. Le informazioni operative sono disponibili anche con JavaScript disattivato. Gli accessi alle commesse e ai documenti vengono ricontrollati dal server.
@@ -79,4 +80,4 @@ flowchart LR
 
 GitHub Actions prepara la cartella `operations/` con le dipendenze PHP e verifica i file prima della consegna. L’IT gestisce il caricamento su Aruba, la configurazione privata e il rollback. Il deploy automatico ha un workflow dedicato. [Integrazione con la catena DevOps](docs/DEPLOYMENT.md)
 
-[Configurazione](docs/CONFIGURATION.md) · [Microsoft Entra](docs/ENTRA.md) · [Database](docs/DATABASE.md) · [Test](docs/TESTING.md) · [Checklist](docs/GO-LIVE-CHECKLIST.md)
+[Disponibilità freelance](docs/DISPONIBILITA.md) · [Configurazione](docs/CONFIGURATION.md) · [Microsoft Entra](docs/ENTRA.md) · [Database](docs/DATABASE.md) · [Test](docs/TESTING.md) · [Checklist](docs/GO-LIVE-CHECKLIST.md)

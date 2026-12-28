@@ -13,7 +13,7 @@ php_env "$PWD" '
   composer audit --locked --no-dev --no-plugins --no-interaction
   cd ../../tools
   composer install --prefer-dist --no-interaction --no-progress --no-plugins --no-scripts
-  php vendor/bin/phpstan analyse ../operations/index.php ../operations/private/core.php ../operations/private/invites.php ../operations/private/projects.php ../operations/private/view.php --autoload-file=../operations/private/vendor/autoload.php --level=1 --no-progress --memory-limit=512M
+  php vendor/bin/phpstan analyse ../operations/index.php ../operations/private/core.php ../operations/private/invites.php ../operations/private/availability.php ../operations/private/projects.php ../operations/private/view.php --autoload-file=../operations/private/vendor/autoload.php --level=1 --no-progress --memory-limit=512M
 '
 npm ci --prefix tools --ignore-scripts --no-audit --no-fund
 npm run --prefix tools lint

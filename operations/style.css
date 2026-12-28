@@ -179,3 +179,28 @@ body { overflow-wrap: anywhere }
 @media (forced-colors: active) {
   a { text-decoration: underline }
 }
+
+.availability-form {
+  display: grid;
+  gap: .75rem;
+  margin-top: 1.5rem;
+}
+
+.availability-form button {
+  min-height: 48px;
+  padding: .65rem 1rem;
+  border: 1px solid var(--brand);
+  border-radius: 9px;
+  color: var(--brand);
+  background: var(--panel);
+  font-weight: 650;
+}
+
+.availability-form button:first-child {
+  color: var(--panel);
+  background: var(--brand);
+}
+
+.availability-form button:hover {
+  text-decoration: underline;
+}

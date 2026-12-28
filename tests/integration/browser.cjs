@@ -155,6 +155,37 @@ async function audit(page, name) {
   }
 }
 
+async function checkAvailability(ctx) {
+  const availability = (route, options = {}) => ctx.request.fetch(base + route, {
+    maxRedirects:0, ...options,
+    headers: {'X-Fixture-Case':'availability','X-Fixture-Sent':'1',...options.headers}
+  });
+  const hook = (data, sent = false) => availability('/hooks/invita',{
+    method:'POST',data,headers:{'X-Hook-Secret':'x'.repeat(32), 'X-Fixture-Sent':sent?'1':''}
+  });
+  const before = await hook({recordId:'rec00000000000081'});
+  assert.equal((await before.json()).status,'availability_pending');
+  const prepared = await hook({availabilityRecordId:'rec00000000000082'});
+  assert.equal(prepared.status(),200);
+  const p = await prepared.json();
+  assert.equal(p.status,'prepared');
+  assert.equal(p.email,'availability@example.invalid');
+  assert.match(p.message,/Capodanno Torino/);
+  const route = new URL(p.url).pathname.replace('/operations','');
+  assert.match(route,/^\/availability\/[0-9a-f]{64}$/);
+  assert.equal((await hook({availabilityRecordId:'rec00000000000082'})).status(),409);
+  const opened = await availability(route);
+  assert.equal(opened.status(),200);
+  assert.match(await opened.text(),/Sono disponibile/);
+  assert.equal((await (await hook({recordId:'rec00000000000081'})).json()).status,'availability_pending');
+  assert.equal((await availability(route,{method:'POST',form:{decision:'available'}})).status(),403);
+  const confirmed=await availability(route,{method:'POST',headers:{Origin:new URL(base).origin},form:{decision:'available'}});
+  assert.equal(confirmed.status(),303);
+  assert.match(await (await availability(route)).text(),/Risposta già registrata/);
+  assert.equal((await (await hook({recordId:'rec00000000000081'})).json()).status,'already_linked');
+  console.log('Availability HTTP OK: prepare, GET has no effect, POST confirmation and invitation sync');
+}
+
 async function run() {
   const browser=await chromium.launch({channel:'chrome'});
   try {
@@ -218,6 +249,7 @@ async function run() {
     await page.getByText('Accedi con Microsoft').waitFor();
     assert.deepEqual(errors,[]);
     console.log('OK touch, logout and history, JS disabled, keyboard, 6 widths at 100/200%, long content');
+    await checkAvailability(ctx);
     await checkIdentity(ctx);
     await checkSession(ctx);
   } finally { await browser.close(); }

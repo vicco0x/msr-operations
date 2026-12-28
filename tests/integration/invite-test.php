@@ -3,6 +3,7 @@
 require 'tests/integration/test.php';
 function records($table,$filter,$fields,$write=false){
     global $id,$active,$linked,$mode,$calls;
+    if($table===AVAILABILITY_TABLE) return [$GLOBALS['availabilityId']=>$GLOBALS['availabilityFixture']];
     if(str_starts_with($filter,'AND(')){
         if(($mode==='duplicate'&&str_contains($filter,'{Email}'))||
             ($mode==='duplicate_oid'&&str_contains($filter,'{entra_oid}'))) return ['other'=>[]];
@@ -34,6 +35,36 @@ function request($url,$headers=[],$body=null,$method='GET'){
 }
 $cfg=['origin'=>'https://example.invalid','invite_token'=>'fixture'];
 $active=true;
+$availabilityId='rec00000000000050';
+$availabilityFixture=['Tecnico'=>[$id],'Commessa'=>['rec00000000000002'],'Dal'=>'2099-12-29','Al'=>'2099-12-30','Stato'=>'In attesa'];
+$token=str_repeat('a',64);
+$linked=[]; $calls=0; $mode='ok';
+queryDb('INSERT INTO msr_availability_requests
+    (request_id,staff_id,project_id,email_hash,token_hash,starts_on,ends_on,expires_at)
+    VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP()+INTERVAL 1 DAY)',[$availabilityId,$id,'rec00000000000002',
+    hash('sha256','guest@example.invalid',true),hash('sha256',$token,true),'2099-12-29','2099-12-30']);
+expect(availabilityByToken(str_repeat('b',64))===null);
+expect(availabilityByToken($token)['decision']==='pending');
+expect(invite($id)==='availability_pending'&&$calls===0);
+expect(saveAvailabilityDecision($availabilityId,'unavailable'));
+expect(!saveAvailabilityDecision($availabilityId,'available'));
+expect(invite($id)==='availability_pending'&&$calls===0);
+queryDb("UPDATE msr_availability_requests SET decision='pending' WHERE request_id=?",[$availabilityId]);
+expect(saveAvailabilityDecision($availabilityId,'available'));
+expect(!saveAvailabilityDecision($availabilityId,'unavailable'));
+expect(!hasAvailabilityConsent($id,hash('sha256','other@example.invalid',true)));
+expect(invite($id)==='availability_pending'&&$calls===0);
+$availabilityFixture['Stato']='Disponibile';
+expect(hasAvailabilityConsent($id,hash('sha256','guest@example.invalid',true)));
+$availabilityFixture['Stato']='Annullata';
+expect(invite($id)==='availability_pending'&&$calls===0);
+$availabilityFixture['Stato']='Disponibile';
+queryDb("UPDATE msr_availability_requests SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE request_id=?",[$availabilityId]);
+expect(availabilityByToken($token)===null);
+expect(invite($id)==='availability_pending'&&$calls===0);
+queryDb("UPDATE msr_availability_requests SET expires_at=UTC_TIMESTAMP()+INTERVAL 1 DAY WHERE request_id=?",[$availabilityId]);
+queryDb('DELETE FROM msr_invite_events WHERE staff_id=?',[$id]);
+echo "Availability gate OK: pending, declined, confirmed, replay, changed email, cancellation and expiration\n";
 foreach(['write_failed','read_failed'] as $mode){
     $calls=0; $linked=[];
     $db->beginTransaction();

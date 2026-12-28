@@ -62,6 +62,10 @@ try {
         header('Content-Type: application/json');
         exit(json_encode(compact('codes')));
     }
+    if(preg_match('~^/availability/([0-9a-f]{64})$~D',$path,$availability)){
+        require __DIR__.'/private/invites.php';
+        availabilityPage($availability[1],$method);
+    }
     if($path==='/hooks/invita'){
         require __DIR__.'/private/invites.php';
         hook();

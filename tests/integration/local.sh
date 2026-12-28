@@ -16,4 +16,11 @@ ln -s /src/tests/integration tests/integration
 sed -i "s/function records(/function unusedRecords(/" operations/private/core.php
 php tests/integration/invite-test.php
 sed -i "s/function unusedRecords(/function records(/" operations/private/core.php
+sed -i 's/function connectInviteDb(/function unusedConnectInviteDb(/' operations/private/invites.php
+cat >operations/private/config.php <<'PHP'
+<?php
+$availability=($_SERVER['HTTP_X_FIXTURE_CASE']??'')==='availability';
+return ['origin'=>'https://example.invalid','hook_secret'=>str_repeat('x',32),
+    'invites_enabled'=>$availability,'invite_token'=>'fixture-write']+require __DIR__.'/config.sample.php';
+PHP
 exec php -S 0.0.0.0:8000 /src/tests/integration/fixture.php

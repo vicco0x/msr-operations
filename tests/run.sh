@@ -35,6 +35,7 @@ done
 sql <database/install.sql
 sql <database/install.sql
 sql <database/migrations/002_invite_events.sql
+sql <database/migrations/003_availability.sql
 sql <database/verify.sql >/dev/null
 docker run --rm -d --name "$web" --network "$net" -p 127.0.0.1::8000 -v "$tmp:/src:ro" "$image" sh /src/tests/integration/local.sh >/dev/null
 port=$(docker port "$web" 8000/tcp | cut -d: -f2)

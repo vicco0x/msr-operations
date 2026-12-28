@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/availability.php';
 function queryDb($sql,$args=[]){
     global $db;
     $s=$db->prepare($sql);
@@ -60,6 +61,7 @@ function processInvitation($id){
     if(strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL)||strpbrk($email,chr(34).chr(92))!==false) return 'invalid_email';
     // A removed identity must be reconciled by IT, never silently restored.
     if(($previous['status']??'')==='synced') return 'identity_conflict';
+    if(($previous['status']??'')!=='invited'&&!hasAvailabilityConsent($id,$hash)) return 'availability_pending';
     $row=reserve($id,$hash);
     if($row['status']==='reserved'){
         // Fail closed on ambiguous identity. Re-check just before Graph.
@@ -69,7 +71,7 @@ function processInvitation($id){
             $token=graphAccess();
             $fresh=loadStaff($id);
             if(!eligible($fresh)||strtolower(trim($fresh['Email']??''))!==$email||
-               !empty($fresh['entra_tid'])||!empty($fresh['entra_oid'])) return pauseInvite($id,'review');
+               !empty($fresh['entra_tid'])||!empty($fresh['entra_oid'])||!hasAvailabilityConsent($id,$hash)) return pauseInvite($id,'review');
         }catch(Throwable $e){
             // No invitation POST yet. A limited retry is safe for transient errors.
             return pauseInvite($id,in_array($e->getCode(),[400,401,403],true)?'review':'retry');
@@ -128,6 +130,13 @@ function ensureLedger(){
         if(!in_array([$name],$keys,true)) throw new RuntimeException('Invalid ledger schema');
     }
 }
+function connectInviteDb(){
+    global $cfg,$db;
+    if($cfg['db_host']!=='wbb2t5aahs.zonewb.mysql-aruba.it'||$cfg['db_name']!=='Sql1031595_2'||
+      !$cfg['invite_token']||$cfg['invite_token']===$cfg['read_token']) throw new RuntimeException();
+    $db=new PDO('mysql:host='.$cfg['db_host'].';dbname=Sql1031595_2;charset=utf8mb4',$cfg['db_user'],$cfg['db_pass'],
+        [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+}
 function hook(){
     global $cfg,$db;
     if($_SERVER['REQUEST_METHOD']!=='POST') reply(405,'method_not_allowed');
@@ -139,21 +148,22 @@ function hook(){
     $action=$data['action']??'';
     $enabled=$cfg['invites_enabled']===true;
     if(!$enabled&&$action!=='check') reply(503,'disabled');
-    if($cfg['db_host']!=='wbb2t5aahs.zonewb.mysql-aruba.it'||$cfg['db_name']!=='Sql1031595_2'||
-      !$cfg['invite_token']||$cfg['invite_token']===$cfg['read_token']) throw new RuntimeException();
-    $db=new PDO('mysql:host='.$cfg['db_host'].';dbname=Sql1031595_2;charset=utf8mb4',$cfg['db_user'],$cfg['db_pass'],
-        [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+    connectInviteDb();
     ensureLedger();
+    if(isset($data['availabilityRecordId'])) prepareAvailability($data['availabilityRecordId']);
     if($action==='check'){
+        queryDb('SELECT request_id, staff_id, email_hash, decision, expires_at FROM msr_availability_requests LIMIT 0');
         records('tblyavHvuRMgheAtn','FALSE()',['Active','Rimosso da Entra','Employment Type','Email','entra_oid','entra_tid','Invitato il'],true);
+        records(AVAILABILITY_TABLE,'FALSE()',['Stato'],true);
         graphAccess();
         reply(200,'checked',['enabled'=>$enabled]);
     }
     if($action==='retry_due'){
+        recoverAvailability();
         $results=[];
         foreach(queryDb("SELECT staff_id FROM msr_invites WHERE status IN ('retry','invited') AND retry_at<=UTC_TIMESTAMP() ORDER BY retry_at LIMIT 3")->fetchAll(PDO::FETCH_COLUMN) as $id){
             try{$status=invite($id);}catch(Throwable){$status='service_unavailable';}
-            if(in_array($status,['invalid_record','identity_conflict','invalid_email','not_eligible','conflict'],true))
+            if(in_array($status,['invalid_record','identity_conflict','invalid_email','not_eligible','conflict','availability_pending'],true))
                 queryDb("UPDATE msr_invites SET status='review',retry_at=NULL WHERE staff_id=? AND status IN ('retry','invited')",[$id]);
             else queryDb("UPDATE msr_invites SET retry_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR WHERE staff_id=? AND status IN ('retry','invited') AND retry_at<=UTC_TIMESTAMP()",[$id]);
             $results[$status]=($results[$status]??0)+1;

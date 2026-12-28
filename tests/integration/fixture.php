@@ -27,8 +27,37 @@ function streamAttachment($url){
     if ($url!=='https://example.airtableusercontent.com/mock') throw new RuntimeException('Unexpected file');
     exit('MSR local attachment');
 }
+function connectInviteDb(){
+    global $db;
+    if(scenario()!=='availability') throw new RuntimeException('Unexpected fixture connection');
+    $db=new PDO('mysql:host=msr-test-db;dbname=Sql1031595_2;charset=utf8mb4','root','fixture',
+        [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+}
+function graphAccess(){
+    if(scenario()!=='availability') throw new RuntimeException('Unexpected fixture Graph grant');
+    return 'fixture';
+}
+function availabilityFixture(&$stored,$url,$body,$method){
+    if($method==='POST'&&$url==='https://graph.microsoft.com/v1.0/invitations'){
+        $fields=json_decode($body,true);
+        if($fields['invitedUserEmailAddress']!=='availability@example.invalid') throw new RuntimeException();
+        $stored['calls']=($stored['calls']??0)+1;
+        file_put_contents('/tmp/availability-fixture.json',json_encode($stored),LOCK_EX);
+        return ['invitedUser'=>['id'=>fakeOid(81)]];
+    }
+    if($method==='PATCH'){
+        $fields=json_decode($body,true)['fields'];
+        $id=basename($url);
+        $stored[$id]=$fields;
+        file_put_contents('/tmp/availability-fixture.json',json_encode($stored),LOCK_EX);
+        return ['id'=>$id,'fields'=>$fields];
+    }
+    throw new RuntimeException('Unexpected fixture mutation');
+}
 function request($url,$headers=[],$body=null,$method='GET'){
     if ($url===MS.'/discovery/v2.0/keys') return ['keys'=>[$GLOBALS['jwk']]];
+    $stored=is_file('/tmp/availability-fixture.json')?json_decode(file_get_contents('/tmp/availability-fixture.json'),true):[];
+    if(scenario()==='availability'&&$method!=='GET') return availabilityFixture($stored,$url,$body,$method);
     if (!str_starts_with($url,BASE)||$method!=='GET'||scenario()==='outage') throw new RuntimeException('Simulated outage');
     [$table,$args]=explode('?',substr($url,strlen(BASE)),2);
     parse_str($args,$query);
@@ -71,10 +100,23 @@ function request($url,$headers=[],$body=null,$method='GET'){
             rec(6)=>['Project'=>[rec(2)],'Assignee'=>[rec(1)],'Task'=>'Verifica cablaggi','Status'=>'To Do','Priority'=>'Alta','Due Date'=>'2026-12-31'],
             rec(10)=>['Project'=>[rec(2)],'Assignee'=>[rec(8)],'Task'=>'PRIVATE_task']
         ],
+        'tblRltjAaALGU4o97'=>[],
         'tbl9XH4MW3ZlEnoLU'=>str_contains($formula, hash('sha256',str_repeat('a',32)))?
           [rec(13)=>['Commessa ID'=>rec(2),'Staff ID'=>rec(1),'Ambito'=>'technician','Scadenza Unix'=>time()+(scenario()==='late'?-60:60)]]:[],
         default=>throw new RuntimeException('Unexpected fixture table')
     };
+    if(scenario()==='availability'){
+        $rows=match($table){
+            'tblyavHvuRMgheAtn'=>str_contains($formula,rec(81))&&!str_starts_with($formula,'AND(')
+                ?[rec(81)=>($stored[rec(81)]??[])+['Active'=>true,'Employment Type'=>'Freelance','Email'=>'availability@example.invalid']]:[],
+            'tblIdSr8eujAaVaew'=>[rec(2)=>$project],
+            'tblRltjAaALGU4o97'=>[rec(82)=>($stored[rec(82)]??[])+[
+                'Tecnico'=>[rec(81)],'Commessa'=>[rec(2)],'Dal'=>'2099-12-29','Al'=>'2099-12-30',
+                'Stato'=>($_SERVER['HTTP_X_FIXTURE_SENT']??'')==='1'?'In attesa':'Da inviare'
+            ]],
+            default=>[]
+        };
+    }
     $records=[];
     foreach($rows as $id=>$row){
         $fields=array_intersect_key($row,array_flip($query['fields']));
