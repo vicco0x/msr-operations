@@ -3,6 +3,9 @@
 require 'tests/integration/test.php';
 function records($table,$filter,$fields,$write=false){
     global $id,$active,$linked,$mode,$calls;
+    if($table==='tblIdSr8eujAaVaew') return ['rec00000000000002'=>[
+        'Assigned Staff'=>$mode==='removed_assignment'?[]:[$id],'Start Date'=>'2099-12-29','End Date'=>'2099-12-30'
+    ]];
     if($table===AVAILABILITY_TABLE) return [$GLOBALS['availabilityId']=>$GLOBALS['availabilityFixture']];
     if(str_starts_with($filter,'AND(')){
         if(($mode==='duplicate'&&str_contains($filter,'{Email}'))||
@@ -56,6 +59,9 @@ expect(!hasAvailabilityConsent($id,hash('sha256','other@example.invalid',true)))
 expect(invite($id)==='availability_pending'&&$calls===0);
 $availabilityFixture['Stato']='Disponibile';
 expect(hasAvailabilityConsent($id,hash('sha256','guest@example.invalid',true)));
+$mode='removed_assignment';
+expect(invite($id)==='availability_pending'&&$calls===0);
+$mode='ok';
 $availabilityFixture['Stato']='Annullata';
 expect(invite($id)==='availability_pending'&&$calls===0);
 $availabilityFixture['Stato']='Disponibile';

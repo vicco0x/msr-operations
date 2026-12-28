@@ -14,8 +14,19 @@ function availabilityDay($value){
 function availabilityEmail($staff){
     return strtolower(trim($staff['Email']??''));
 }
+function availabilityProject($projectId){
+    return records('tblIdSr8eujAaVaew','RECORD_ID()="'.$projectId.'"',[
+        'Project Name','Assigned Staff','Start Date','End Date'
+    ])[$projectId]??[];
+}
+function availabilityProjectMatches($project,$staffId,$start,$end){
+    $projectStart=$project['Start Date']??null;
+    $projectEnd=$project['End Date']??$projectStart;
+    return in_array($staffId,$project['Assigned Staff']??[],true)&&$projectStart===$start&&$projectEnd===$end;
+}
 function availabilityRequestMatches($row,$request,$staff){
     return eligible($staff)
+        && availabilityProjectMatches(availabilityProject($row['project_id']),$row['staff_id'],$row['starts_on'],$row['ends_on'])
         && availabilityLink($request['Tecnico']??null)===$row['staff_id']
         && availabilityLink($request['Commessa']??null)===$row['project_id']
         && ($request['Dal']??null)===$row['starts_on']
@@ -54,7 +65,8 @@ function prepareAvailability($id){
     $staff=loadStaff($staffId);
     $email=availabilityEmail($staff);
     if(!eligible($staff)||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>254) reply(409,'not_eligible');
-    $project=records('tblIdSr8eujAaVaew','RECORD_ID()="'.$projectId.'"',['Project Name'])[$projectId]??[];
+    $project=availabilityProject($projectId);
+    if(!availabilityProjectMatches($project,$staffId,$start,$end)) reply(409,'assignment_changed');
     $title=trim(preg_replace('/\s+/u',' ',$project['Project Name']??'')??'');
     if($title==='') reply(409,'invalid_availability');
     $expires=min($now->modify('+7 days'),(new DateTimeImmutable($end,$rome))->modify('+1 day'));

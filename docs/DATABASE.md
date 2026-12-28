@@ -53,3 +53,7 @@ GROUP BY outcome;
 ## Rollback
 
 Spegnere trigger e retry e mantenere il registro. La migrazione 002 è additiva e resta compatibile con il codice precedente. Ripristinare preferibilmente solo i file. Un ripristino dati richiede riconciliazione di tutti gli inviti successivi al backup prima di riattivare il flusso. Non ripristinare interi database dell’hosting.
+
+## Richieste su assegnazione
+
+Applicare la [migrazione 004](../database/migrations/004_availability_assignment.sql) dopo la 003. Aggiunge un indice univoco sui dati della stessa richiesta di disponibilità e impedisce due preparazioni parallele per la stessa persona, commessa, intervallo ed email. Se esistono duplicati, verificare gli esiti e far riconciliare il registro all’IT prima di attivare il flusso. Il vincolo è già presente nello schema per installazioni nuove.

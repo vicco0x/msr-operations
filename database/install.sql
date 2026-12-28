@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS msr_availability_requests (
  decision ENUM('pending','available','unavailable') NOT NULL DEFAULT 'pending',
  decided_at DATETIME NULL,
  processed_at DATETIME NULL,
+ UNIQUE KEY unique_assignment_request (staff_id,project_id,starts_on,ends_on,email_hash),
  INDEX staff_consent (staff_id, email_hash, decision, expires_at),
  INDEX decision_queue (processed_at, decision, expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

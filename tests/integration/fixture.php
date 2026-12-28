@@ -109,7 +109,7 @@ function request($url,$headers=[],$body=null,$method='GET'){
         $rows=match($table){
             'tblyavHvuRMgheAtn'=>str_contains($formula,rec(81))&&!str_starts_with($formula,'AND(')
                 ?[rec(81)=>($stored[rec(81)]??[])+['Active'=>true,'Employment Type'=>'Freelance','Email'=>'availability@example.invalid']]:[],
-            'tblIdSr8eujAaVaew'=>[rec(2)=>$project],
+            'tblIdSr8eujAaVaew'=>[rec(2)=>['Assigned Staff'=>[rec(81)],'Start Date'=>'2099-12-29','End Date'=>'2099-12-30']+$project],
             'tblRltjAaALGU4o97'=>[rec(82)=>($stored[rec(82)]??[])+[
                 'Tecnico'=>[rec(81)],'Commessa'=>[rec(2)],'Dal'=>'2099-12-29','Al'=>'2099-12-30',
                 'Stato'=>($_SERVER['HTTP_X_FIXTURE_SENT']??'')==='1'?'In attesa':'Da inviare'
