@@ -25,7 +25,7 @@ jobs:
   deploy:
     needs: prepare
     environment: production
-    runs-on: [self-hosted, msr-deploy]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Create staging directory
@@ -35,10 +35,46 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact-name }}
           path: ${{ steps.staging.outputs.path }}
-      - name: Verify and hand off to IT
+      - name: Verify artifact
+        working-directory: ${{ steps.staging.outputs.path }}
+        run: |
+          sha256sum --strict --check SHA256SUMS
+          test -f operations/index.php
+          test -f operations/private/.htaccess
+          test ! -e operations/private/config.php
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Upload to Aruba (FTPS)
         env:
           STAGED_SITE: ${{ steps.staging.outputs.path }}
+          FTP_HOST: ${{ vars.ARUBA_FTP_HOST }}
+          FTP_USER: ${{ vars.ARUBA_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.ARUBA_FTP_PASSWORD }}
+          DRY_RUN: ${{ vars.MSR_DEPLOY_DRY_RUN }}
         run: |
-          cd "$STAGED_SITE"
-          sha256sum --strict --check SHA256SUMS
-          /opt/msr/bin/deploy-operations "$STAGED_SITE/operations" "$GITHUB_SHA"
+          set -euo pipefail
+          test -n "$FTP_HOST" && test -n "$FTP_USER" && test -n "$LFTP_PASSWORD"
+          DRY=""; [ "$DRY_RUN" = "true" ] && DRY="--dry-run"
+          # config.php, sessions/ and .upload/ live only on the server:
+          # excluded paths are never uploaded and never deleted by --delete.
+          lftp <<LFTP
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate yes
+          set net:timeout 30
+          set net:max-retries 2
+          open --env-password -u "$FTP_USER" "ftp://$FTP_HOST"
+          mirror --reverse --delete --parallel=4 --verbose $DRY \
+            --exclude ^private/config\.php$ \
+            --exclude ^private/sessions/ \
+            --exclude ^private/\.upload/ \
+            "$STAGED_SITE/operations/" /operations/
+          bye
+          LFTP
+      - name: Smoke test
+        if: vars.MSR_DEPLOY_DRY_RUN != 'true'
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://www.milanoshowrent.it/operations/auth/login)
+          echo "HTTP $code"
+          [ "$code" -lt 500 ]
